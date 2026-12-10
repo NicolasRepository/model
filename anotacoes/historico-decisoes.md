@@ -2,6 +2,57 @@
 
 > Acrescente novas entradas no topo desta lista, sempre com data.
 
+- **2026-12-10** — Criação do **`PROMPT.md`** (raiz) com **padrões de prompt** para
+  trabalhar com o agente Kiro neste projeto.
+  - **O que foi criado:** [`../PROMPT.md`](../PROMPT.md), em pt-BR, com uma
+    introdução (como usar os modelos, substituir campos `<...>`), uma seção de
+    princípios para escrever bons prompts e sete padrões prontos: (1) iniciar/criar
+    o projeto a partir do template, (2) nova feature/página, (3) corrigir bug,
+    (4) schema de banco + RLS, (5) revisão/auditoria, (6) atualizar dependência/
+    resolver conflito de versões, (7) escrever/ajustar testes.
+  - **Amarração:** o `README.md` passou a listar `PROMPT.md` na "Estrutura de pastas"
+    e a mencioná-lo na seção de convenções; o `AGENTS.md` (Seção 1) lista `PROMPT.md`
+    na estrutura de pastas como "padrões de prompt para tarefas comuns". As regras
+    das seções do `AGENTS.md` não foram alteradas.
+  - **Decisões de design (deliberadas):**
+    - **Reforçar convenções, não duplicá-las.** Os prompts apontam para as regras já
+      existentes (fluxo de branches, identidade de commit, `anotacoes/`, CI como
+      gate, `docs/prevencao-de-erros.md`) em vez de recopiá-las, para não divergir do
+      `AGENTS.md` ao longo do tempo.
+    - **Só caminhos reais.** Os modelos citam apenas arquivos que existem
+      (`AGENTS.md`, `docs/prevencao-de-erros.md`, `anotacoes/historico-decisoes.md`,
+      `.githooks/commit-msg`, `test/README.md`, `vitest.config.ts`); nenhum arquivo
+      inventado.
+    - **Coerência com a Seção 6.** O `PROMPT.md` deixa explícito que, em conflito
+      com o `AGENTS.md`, o prompt do usuário prevalece, mas o agente deve confirmar o
+      conflito apontando a regra sobreposta.
+  - **Pendências / a confirmar:** nada bloqueante; é só documentação (markdown), sem
+    impacto em typecheck/lint/build.
+
+- **2026-12-10** — Criação da **camada de prevenção de erros** do modelo.
+  Reúne, num só lugar, as armadilhas recorrentes de backend, build/deploy,
+  frontend e segurança, com o cuidado de separar **regra** de **contexto**.
+  - **Documento de regras:** criado [`../docs/prevencao-de-erros.md`](../docs/prevencao-de-erros.md),
+    com os avisos e boas práticas (o que fazer para evitar cada armadilha).
+  - **Amarração no guia:** o `AGENTS.md` (seções 1 e 4) e o `README.md` passam a
+    referenciar o documento como leitura recomendada antes de construir features.
+  - **Pré-população do contexto:** `problemas-conhecidos.md` ganhou itens sob
+    Backend/dados, Build/Deploy e Frontend marcados como
+    `[lição herdada — a confirmar]` — **contexto**, não verdade/regra —, apontando
+    para o documento de regras.
+  - **Decisões de design (deliberadas):**
+    - **Separação doc × anotacoes.** O documento em `docs/` carrega as
+      **regras/avisos**; a pasta `anotacoes/` permanece **contexto a confirmar**.
+      Nenhuma lição herdada é redigida como regra absoluta dentro de `anotacoes/`.
+    - **Generalização sem dados do projeto de referência.** As lições foram
+      generalizadas; não citam marca, jogos, tabelas reais nem provedor específico
+      como fato — só tecnologias genéricas (Postgres/RLS, `sharp`, `vite`, Node,
+      serverless) como exemplo.
+    - **Destaques.** Ênfase em `sharp`/dependência nativa que some em serverless, em
+      GRANT amplo × RLS (risco de auto-promoção por coluna de papel) e nos
+      fundamentos de frontend (responsividade, feedback visual, acessibilidade, CLS,
+      SEO).
+
 - **2026-12-10** — Criação do **modelo base para projetos web** (template Kiro).
   Este repositório não traz páginas de produto: prepara o terreno com convenções,
   documentos e código padrão para novos projetos começarem alinhados. Foi montado
