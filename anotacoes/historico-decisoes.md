@@ -2,6 +2,34 @@
 
 > Acrescente novas entradas no topo desta lista, sempre com data.
 
+- **2026-12-10** — **Adição do gatilho `workflow_dispatch` ao CI (`ci.yml`)**,
+  commitado **direto na `main`** por decisão explícita do usuário nesta sessão
+  (sobrepõe a seção 2 do `AGENTS.md`; sem trocar de branch / sem PR).
+  - **O que mudou:** na chave `on:` de
+    [`../.github/workflows/ci.yml`](../.github/workflows/ci.yml) foi acrescentado
+    `workflow_dispatch:`, **preservando** os gatilhos `push` (branches `main`,
+    `develop`, `issue/**`) e `pull_request` já existentes. A **lógica dos jobs não
+    mudou**: o job `validacao` segue com o passo de `npm ci` + fallback para
+    `npm install` (janela de dessincronia do lock), o `npm audit` não-bloqueante, e
+    typecheck/lint/test/build; o job `secret-scan` (gitleaks) permanece igual.
+  - **Por quê:** `workflow_dispatch` permite **re-executar o CI manualmente** pela
+    aba Actions, sem depender de um novo push — útil num repositório-modelo quando se
+    quer re-rodar o gate (ex.: após regenerar o lock) sem alterar código.
+  - **Estado pronto para medir as correções de vulnerabilidade:** o `package-lock.json`
+    mais recente (commit `7d3d65a`, empurrado por um runner com o `GITHUB_TOKEN`
+    padrão) **já está sincronizado** com o `package.json` e honra os `overrides` de
+    segurança (p.ex. `esbuild 0.25.12` na árvore). Como pushes feitos com aquele
+    token **não disparam** workflows (anti-loop do GitHub Actions), o CI **ainda não
+    rodou** sobre o HEAD atual com o lock sincronizado. Quando o **orquestrador**
+    empurrar este commit, o `push` dispara o CI sobre o lock já sincronizado,
+    exercitando o `npm ci` de verdade (sem cair no fallback) e **medindo o `npm audit`
+    final** — dando a leitura autoritativa da queda na contagem de vulnerabilidades.
+    Alternativamente, o novo `workflow_dispatch` permite re-rodar o gate à mão quando
+    for conveniente.
+  - **Não validado localmente (403):** esta sandbox não acessa o registro npm; nada
+    de `npm`/`vitest`/`build`/`lint` rodou aqui. Validação por **revisão do YAML**
+    (bem-formado, `on:` com os três gatilhos); o CI é o gate autoritativo.
+
 - **2026-12-10** — **Mitigação das vulnerabilidades do `npm audit` via `overrides`
   + hardening do `npm ci` no CI**, commitado **direto na `main`** por decisão
   explícita do usuário nesta sessão (sobrepõe a seção 2 do `AGENTS.md`; sem trocar

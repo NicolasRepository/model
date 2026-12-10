@@ -2,6 +2,9 @@ name: CI
 
 # Roda a validação a cada push nas branches de trabalho e em todo pull request.
 # O objetivo é garantir que os testes (Vitest) e o build do Next passem antes do merge.
+# `workflow_dispatch` permite re-executar o CI manualmente pela aba Actions, sem
+# precisar de um novo push — útil num template (ex.: re-rodar o gate após regenerar
+# o lock sem alterar código).
 on:
   push:
     branches:
@@ -9,6 +12,7 @@ on:
       - develop
       - 'issue/**'
   pull_request:
+  workflow_dispatch:
 
 # Cancela execuções antigas da mesma ref quando um novo push chega.
 concurrency:
