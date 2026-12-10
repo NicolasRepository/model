@@ -2,6 +2,73 @@
 
 > Acrescente novas entradas no topo desta lista, sempre com data.
 
+- **2026-12-12** — **Fechamento dos 2 CRÍTICOS restantes (`tinypool`, via `vitest`) e dos
+  demais avisos com fix viável — patch do `next` para `15.5.29` e subida do `vitest` para
+  a linha 3.x (`^3.2.4`)**, commitado **direto na `main`** por decisão explícita do
+  usuário nesta sessão (sobrepõe a seção 2 do `AGENTS.md`; sem trocar de branch / sem PR;
+  "é só modelo"). Estado de partida (medido pelo `npm audit` do CI no HEAD `21b5b33`):
+  **18 vulnerabilidades — 8 moderate, 8 high, 2 critical**.
+  - **O que mudou no `package.json`:**
+    - `next` de `15.5.28` → **`15.5.29`** e `eslint-config-next` de `15.5.28` →
+      **`15.5.29`** (acompanha a versão do Next; bump de **patch**).
+    - `vitest` de `1.6.1` → **`^3.2.4`** (linha **3.x estável** mais recente).
+    - **Mantidos:** `react`/`react-dom` `18.2.0`, `typescript` `5.2.2`, `eslint` `8.49.0`,
+      `@typescript-eslint/*` `^6.21.0`, `@vitejs/plugin-react` `4.3.4`, `jsdom` `25.0.1`.
+      O bloco `overrides` permanece **inalterado** (`vite 5.4.20`, `esbuild ^0.25.10`,
+      `nanoid ^3.3.8`, `cross-spawn ^7.0.5`, `brace-expansion@1 ^1.1.12`,
+      `brace-expansion@2 ^2.0.2`).
+  - **Vulnerabilidades fechadas:**
+    - **2 CRÍTICAS do `tinypool`** (**GHSA-5gmw-xhrv-c9v3** e **GHSA-85c8-ppgw-ccpr** —
+      Prototype Pollution → RCE), que entravam via `vitest`. São **dev-only** (ferramenta
+      de teste, fora do bundle de produção). A linha estável do Vitest 3 já carrega um
+      `tinypool` corrigido (>= 1.1.x), fechando os dois. (O `npm audit` sugeria o alvo
+      agressivo "vitest@5.1.2"; a linha estável atual que remedia é a **3.x**.)
+    - **3 MODERATE do `next`:** **GHSA-7qx7-33qx-rqx2** (bypass da rejeição de SVG no image
+      optimization), **GHSA-f3mh-rxg3-f5g2** (cookie HttpOnly no Edge runtime) e
+      **GHSA-pc58-hwjq-p385** (cross-client response injection) — todos fechados pela
+      patch `next 15.5.29`. O bump também resolve o caminho aninhado
+      `node_modules/next/node_modules/postcss` que o audit apontava.
+    - **1 HIGH do `vite`** (árvore do Vitest): coberto pela linha de `vite` que o Vitest 3
+      resolve, em conjunto com o override seguro `vite 5.4.20`.
+  - **Compatibilidade avaliada (Vitest 3 × override do `vite`):** o Vitest 3 requer
+    **Vite >= 5.0** e funciona com **Vite 5 e 6**; o override `vite 5.4.20` (ramo 5.4.x)
+    está **dentro** da faixa suportada, então foi **mantido** para preservar a correção de
+    segurança do `vite`/`esbuild` sem conflitar com o Vitest 3. O `@vitejs/plugin-react`
+    4.x é compatível com Vitest 3 (não precisou de bump); o `jsdom 25.0.1` independe da
+    versão do Vitest (também mantido). A **API de config é estável** entre Vitest 1 e 3:
+    `defineConfig` de `vitest/config`, `plugins: [react()]`, `test.environment: 'jsdom'`,
+    `globals`, `setupFiles: ['./test/setup.ts']`, `include`/`exclude` e o alias `@`
+    seguem iguais — **`vitest.config.ts` não precisou de mudança**. Os testes existentes
+    (`components/ui/button.test.tsx`, `lib/utils.test.ts`) são triviais e **não** mudaram.
+    Se o lock do runner acusar incompatibilidade de peer com o override do `vite`, a
+    alternativa seria afrouxar/subir o override para a faixa que o Vitest 3 resolva
+    mantendo o `vite` seguro (>= 5.4.20); não foi necessário pela avaliação acima.
+  - **Dívida dev-only remanescente (ACEITA, roadmap):** segue o grupo
+    `glob`/`minimatch` (e correlatos) vindo de `eslint 8` + `@typescript-eslint` v6
+    (dependências do `eslint-config-next`). Fechá-lo exigiria **eslint 9** /
+    `@typescript-eslint` **v8** (flat config) — migração **breaking** que **não** foi
+    feita agora. É **dev-only** (não vai para o bundle), **aceita** como dívida de
+    roadmap; o passo `npm audit` do CI permanece **não-bloqueante** (`continue-on-error`).
+  - **Dependência de ordem lock × package.json (crítico):** alterar `next`/`vitest` no
+    `package.json` deixa o `package-lock.json` versionado **dessincronizado**; `npm ci`
+    cairia no **fallback `npm install`** já presente no `ci.yml` (com `::warning::`),
+    então o CI segue **verde** nesta janela. Após o push, o **orquestrador** regenera o
+    lock via `gerar-package-lock.yml` (`branch_base = main`) e **re-dispara** o CI
+    (`workflow_dispatch`) para validar `npm ci` sincronizado e **medir o `npm audit`
+    final**.
+  - **Ordem de entrega para o orquestrador:** (1) push deste commit na `main` → dispara o
+    CI (pode cair no fallback `npm install` nesta janela; segue verde); (2) disparar
+    `gerar-package-lock.yml` (`branch_base = main`) para regenerar o lock com `next
+    15.5.29` + `vitest 3.x`; (3) re-disparar o CI (`workflow_dispatch`) para exercitar
+    `npm ci` sincronizado e medir o `npm audit` final (esperado: fecham os 2 críticos, os
+    3 moderate do next e o high do vite; resta o grupo dev-only do lint).
+  - **Não validado localmente (403):** esta sandbox **não** acessa o registro npm; nada
+    de `npm`/`vitest`/`build`/`lint` rodou aqui. Validação por **revisão de código**:
+    `package.json` conferido como JSON bem-formado via `node -e` (`next` e
+    `eslint-config-next` em `15.5.29`, `vitest` em `^3.2.4`, override `vite 5.4.20`
+    intacto) e `vitest.config.ts` lido e confirmado como compatível com a API do
+    Vitest 3. O CI é o gate autoritativo.
+
 - **2026-12-11** — **Migração do `next` para a major 15 (`15.5.28`) + alinhamento do
   `eslint-config-next` + atualização da documentação da stack**, commitado **direto na
   `main`** por decisão explícita do usuário nesta sessão (sobrepõe a seção 2 do

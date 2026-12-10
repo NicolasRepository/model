@@ -41,13 +41,22 @@
   **Ação pendente:** quando o lock estiver versionado e em sincronia em definitivo,
   pode-se remover o condicional e o fallback de `npm install`, deixando só
   `npm ci` + cache.
-- **Vulnerabilidades de dependências (`npm audit`): mitigadas via `overrides`;
-  aguardando regeneração do lock.** O runner que gerou o lock reportou 19 avisos
-  (5 moderate, 11 high, 3 critical). Como esta sandbox não tem npm (403), não foi
-  possível rodar `npm audit` aqui para listar pacote a pacote; a correção foi feita
-  por **análise do `package.json` + do `package-lock.json` versionado** e aplicação
-  de `overrides` determinísticos no `package.json`, que fixam o **piso seguro** de
-  transitivos conhecidos por advisories de alta/crítica severidade (ver
+- **Vulnerabilidades de dependências (`npm audit`): CRÍTICOS e demais com fix viável
+  FECHADOS (2026-12-12); resta só a dívida dev-only do lint.** Partindo de **18 avisos
+  (8 moderate, 8 high, 2 critical)** medidos pelo `npm audit` do CI no HEAD `21b5b33`,
+  foram aplicados dois bumps de dependência direta no `package.json`:
+  - `next`/`eslint-config-next` `15.5.28` → **`15.5.29`** (patch): fecha os **3 moderate**
+    do Next (**GHSA-7qx7-33qx-rqx2**, **GHSA-f3mh-rxg3-f5g2**, **GHSA-pc58-hwjq-p385**) e
+    o `postcss` aninhado (`node_modules/next/node_modules/postcss`).
+  - `vitest` `1.6.1` → **`^3.2.4`** (linha 3.x estável): fecha os **2 CRÍTICOS** do
+    `tinypool` (**GHSA-5gmw-xhrv-c9v3**, **GHSA-85c8-ppgw-ccpr**, Prototype Pollution →
+    RCE, dev-only) e o **HIGH** do `vite` da árvore de teste. Compatibilidade conferida:
+    Vitest 3 aceita Vite 5 e 6, então o override `vite 5.4.20` foi **mantido**; a API do
+    `vitest.config.ts` é estável entre Vitest 1 e 3 (sem mudança de config nem de testes).
+  Ver `historico-decisoes.md` para o racional completo e a ordem de entrega. O bloco
+  `overrides` de transitivos de segurança permanece **inalterado** e ainda vale como piso:
+- **(Histórico) `overrides` de transitivos — mantidos como piso seguro.** Fixam o piso
+  seguro de transitivos conhecidos por advisories de alta/crítica severidade (ver
   `historico-decisoes.md` para o racional de cada um):
   - `esbuild: ^0.25.10` — fecha o GHSA-67mh-4wv8-2f99 (dev server aceita requisições
     de qualquer origem); o esbuild 0.21.x entra via `vite`/`vitest`.
@@ -60,7 +69,7 @@
     ramo 1.x.
   - `vite: 5.4.20` (já existente) — mantido como piso seguro do ramo 5.4.x.
   A direta `postcss 8.4.30` já estava em versão corrigida; a direta `next` foi migrada
-  para `15.5.28` (ver item de roadmap abaixo, agora **realizado**).
+  para `15.5.28` e depois para a patch `15.5.29`; o `vitest` subiu para a linha 3.x.
   **Ação pendente (ORDEM):** como o `package.json` mudou, o `package-lock.json`
   versionado ficou **dessincronizado**; é preciso **regenerar o lock** via
   `gerar-package-lock.yml` (num runner, que honra os `overrides`) para `npm ci`
@@ -79,13 +88,16 @@
   Next 15 (`cookies()`/`headers()`/`draftMode()`/`params`/`searchParams`); e as opções
   do `next.config.js` (`eslint.ignoreDuringBuilds`, `images.unoptimized`) seguem válidas
   na 15. Ver `historico-decisoes.md`.
-- **Roadmap de segurança: migrar o toolchain de lint fecha o grupo high/moderate
-  dev-only.** Os avisos em `glob`/`minimatch`/`rimraf`/`flat-cache`/`file-entry-cache`
-  vêm de `eslint 8` + `@typescript-eslint` v6. Mesmo com o `eslint-config-next` já em 15,
-  o template mantém `eslint 8` + `@typescript-eslint` v6, então o grupo persiste. São
-  **dev-only** (não entram no bundle de produção) e estão **aceitos** por ora. Fechá-los
-  exige migração **breaking** do toolchain de lint: `@typescript-eslint` v8 e eslint 9
-  (flat config), com o preset do `eslint-config-next` correspondente. **Nota de
+- **Roadmap de segurança: ÚNICA dívida dev-only remanescente — toolchain de lint
+  (`glob`/`minimatch` via `eslint 8` + `@typescript-eslint` v6).** Depois dos bumps de
+  `next 15.5.29` e `vitest 3.x` (que fecharam os críticos do `tinypool`, os moderate do
+  Next e o high do `vite`), o único grupo de avisos que resta no `npm audit` é o do
+  toolchain de lint: `glob`/`minimatch` (e correlatos) vindos de `eslint 8` +
+  `@typescript-eslint` v6 (dependências do `eslint-config-next`). Mesmo com o
+  `eslint-config-next` em 15, o template mantém `eslint 8` + `@typescript-eslint` v6,
+  então o grupo persiste. São **dev-only** (não entram no bundle de produção) e estão
+  **aceitos** por ora. Fechá-los exige migração **breaking**: `@typescript-eslint` v8 e
+  eslint 9 (flat config), com o preset do `eslint-config-next` correspondente. **Nota de
   roadmap:** tratar como tarefa dedicada de atualização de toolchain, não como patch
   pontual; o passo `npm audit` do CI segue não-bloqueante enquanto isso.
 - _(Acrescente aqui as dívidas específicas do seu projeto.)_

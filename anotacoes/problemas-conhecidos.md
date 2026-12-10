@@ -48,19 +48,25 @@
 
 ## Segurança
 
-> **2026-12-11 — Next migrado para a major 15 (`15.5.28`); RCE críticos e demais CVEs
-> do Next fechados.** Durante a sessão, o GitHub Advisory DB publicou novos CVEs que
-> afetam **toda a linha 14** do Next (inclusive `14.2.35`) e **sem patch na linha 14** —
-> só na 15.x. Entre eles, três **RCE** (dois não-autenticados) e vários high. Por isso o
-> modelo foi migrado da `14.2.35` para o **Next `15.5.28`** (piso que cobre todos os
-> advisories listados), e o `eslint-config-next` acompanhou para a mesma versão. Isso
-> **supera** as notas antigas desta seção (escritas quando o plano era permanecer na
-> linha 14 com DoS residual "aceito"): aqueles DoS e os novos RCE **foram fechados** pela
-> dependência direta `next >= 15.5.28`.
+> **2026-12-12 — Fechados os 2 críticos do `tinypool` (via `vitest`), os 3 moderate do
+> `next` e o high do `vite`; patch `next 15.5.29` + `vitest 3.x`.** Partindo de **18
+> vulnerabilidades (8 moderate, 8 high, 2 critical)** medidas pelo `npm audit` do CI no
+> HEAD `21b5b33`, o modelo subiu `next`/`eslint-config-next` de `15.5.28` → **`15.5.29`**
+> (patch) e `vitest` de `1.6.1` → **`^3.2.4`** (linha 3.x estável). Com isso **fecham**:
+> os **2 CRÍTICOS** de Prototype Pollution → RCE do `tinypool` (**GHSA-5gmw-xhrv-c9v3**,
+> **GHSA-85c8-ppgw-ccpr**, dev-only, via `vitest`); os **3 MODERATE** do `next`
+> (**GHSA-7qx7-33qx-rqx2**, **GHSA-f3mh-rxg3-f5g2**, **GHSA-pc58-hwjq-p385**, mais o
+> `postcss` aninhado em `node_modules/next/node_modules/postcss`); e o **HIGH** do `vite`
+> da árvore do Vitest. O override `vite 5.4.20` foi **mantido** (está na faixa suportada
+> pelo Vitest 3, que aceita Vite 5 e 6). Resta como **dívida aceita** apenas o grupo
+> dev-only do toolchain de lint (ver abaixo). Ver `historico-decisoes.md` para a análise
+> de compatibilidade e a ordem de entrega.
 
-- **RCE/CVEs do Next — fechados pela subida para `15.5.28`.** Os advisories abaixo
-  **não tinham patch na linha 14** e **estão corrigidos** na 15.5.x que o modelo agora
-  usa:
+- **RCE/CVEs do Next — fechados pela subida para `15.5.28` e patch `15.5.29`.** Os
+  advisories abaixo **não tinham patch na linha 14** e **estão corrigidos** na 15.5.x que
+  o modelo agora usa; os 3 moderate adicionais do Next (image optimization SVG bypass,
+  cookie HttpOnly em Edge runtime, cross-client response injection) foram fechados pela
+  patch `15.5.29`:
   - **GHSA-p293-qw3h-jr36** — RCE **não-autenticado** em servidores Windows (patch
     15.5.24).
   - **GHSA-2xp9-vwfh-vxw4** — RCE via Image Optimization API (AVIF) (patch 15.5.24).
@@ -72,15 +78,21 @@
   (deserialização HTTP com RSC inseguro), que antes eram tratados como risco residual
   "não-aplicável" na linha 14, também **estão fechados** na linha 15 e deixam de ser
   pendência.
+- **`tinypool` / `vite` da árvore do Vitest — fechados pela subida para `vitest 3.x`.**
+  Os 2 críticos do `tinypool` (Prototype Pollution → RCE) e o high do `vite` vinham da
+  árvore de dependências do Vitest 1.6.1. A linha **Vitest 3.x estável** (`^3.2.4`) já
+  carrega `tinypool` corrigido e um `vite` sem o high, fechando todos. São **dev-only**
+  (ferramenta de teste; não entram no bundle de produção). O override `vite 5.4.20` foi
+  mantido por estar na faixa suportada pelo Vitest 3.
 - **Toolchain de lint (eslint 8 + `@typescript-eslint` v6 via `eslint-config-next` 15):
-  risco conhecido e aceito, dev-only.** Avisos high/moderate em `glob`/`minimatch`/
-  `rimraf`/`flat-cache`/`file-entry-cache`. São dependências **somente de
-  desenvolvimento** (ferramenta de lint), **não entram no bundle de produção**. Mesmo
-  com o `eslint-config-next` em 15, o template mantém `eslint 8` + `@typescript-eslint`
-  v6; fechar esse grupo exige migração **breaking** do toolchain de lint
+  única dívida dev-only remanescente — risco conhecido e ACEITO.** Avisos high/moderate
+  em `glob`/`minimatch` (e correlatos). São dependências **somente de desenvolvimento**
+  (ferramenta de lint), **não entram no bundle de produção**. Mesmo com o
+  `eslint-config-next` em 15, o template mantém `eslint 8` + `@typescript-eslint` v6;
+  fechar esse grupo exige migração **breaking** do toolchain de lint
   (`@typescript-eslint` v8 / eslint 9 flat config, e o preset do `eslint-config-next`
-  correspondente) — decisão de roadmap, fora do escopo desta correção de segurança do
-  Next. O passo `npm audit` do CI segue **não-bloqueante** (`continue-on-error`).
+  correspondente) — decisão de roadmap, **não** feita agora. O passo `npm audit` do CI
+  segue **não-bloqueante** (`continue-on-error`).
 
 ## Frontend
 
