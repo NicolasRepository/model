@@ -1,0 +1,84 @@
+name: CI
+
+# Roda a validação a cada push nas branches de trabalho e em todo pull request.
+# O objetivo é garantir que os testes (Vitest) e o build do Next passem antes do merge.
+on:
+  push:
+    branches:
+      - main
+      - develop
+      - 'issue/**'
+  pull_request:
+
+# Cancela execuções antigas da mesma ref quando um novo push chega.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validacao:
+    name: Typecheck, lint, testes e build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+
+      - name: Configura Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # Usamos `npm install` (e não `npm ci`) porque o modelo NÃO versiona um
+      # package-lock.json (ele precisa ser gerado numa máquina com acesso ao
+      # registro npm — ver anotacoes/dividas-tecnicas.md). Assim o install resolve
+      # a árvore a partir do package.json sem exigir um lock em sincronia. Quando o
+      # lock for gerado e commitado, pode-se trocar por `npm ci` + `cache: npm` no
+      # passo acima para builds mais reproduzíveis.
+      - name: Instala dependências
+        run: npm install
+
+      # Auditoria de dependências: dá visibilidade contínua a vulnerabilidades
+      # conhecidas. Mantemos o passo NÃO-bloqueante (continue-on-error: true) para
+      # que o resultado apareça no log sem travar o build; quando o backlog de
+      # avisos estiver tratado, pode-se remover o continue-on-error para tornar o
+      # gate rígido.
+      - name: Auditoria de dependências (npm audit)
+        run: npm audit --audit-level=high
+        continue-on-error: true
+
+      - name: Typecheck (tsc --noEmit)
+        run: npm run typecheck
+
+      - name: Lint (next lint)
+        run: npm run lint
+
+      - name: Testes (vitest run)
+        run: npm test
+
+      - name: Build (next build)
+        run: npm run build
+        # Se o projeto precisar de variáveis de ambiente para o build não falhar,
+        # declare-as aqui com valores dummy (não-secretos, só para a compilação).
+        # Exemplo:
+        # env:
+        #   NEXT_PUBLIC_API_URL: https://example.com
+
+  # Varredura de segredos: roda o gitleaks sobre o código e o histórico para
+  # detectar credenciais (chaves, tokens, senhas) commitadas por engano. Prevenção
+  # contínua; falha o build quando algo suspeito é detectado.
+  secret-scan:
+    name: Varredura de segredos (gitleaks)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+        with:
+          # fetch-depth 0 traz todo o histórico para o gitleaks varrer os commits.
+          fetch-depth: 0
+
+      - name: Executa gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
