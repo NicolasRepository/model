@@ -41,7 +41,7 @@
   **Ação pendente:** quando o lock estiver versionado e em sincronia em definitivo,
   pode-se remover o condicional e o fallback de `npm install`, deixando só
   `npm ci` + cache.
-- **Vulnerabilidades de dependências (`npm audit`): TRATADA (2026-12-13); o resíduo é
+- **Vulnerabilidades de dependências (`npm audit`): TRATADA (2026-12-10); o resíduo é
   dev-only/falso-positivo, ACEITO.** Todo advisory com **fix aplicável** já foi fechado ao
   longo da sessão (RCE/CVEs do Next via `next 15.5.29`; crítico real do `tinypool` via
   Vitest 3; `esbuild`/`nanoid`/`cross-spawn`/`brace-expansion` via `overrides`; e, no
@@ -75,7 +75,7 @@
     RCE, dev-only) e o **HIGH** do `vite` da árvore de teste. Compatibilidade conferida:
     Vitest 3 aceita Vite 5 e 6, então o override `vite 5.4.20` foi **mantido**; a API do
     `vitest.config.ts` é estável entre Vitest 1 e 3 (sem mudança de config nem de testes).
-  - `postcss` `8.4.30` → **`^8.5.12`** (fechamento 2026-12-13): fecha
+  - `postcss` `8.4.30` → **`^8.5.12`** (fechamento 2026-12-10): fecha
     **GHSA-7fh5-64p2-3v2j**, **GHSA-qx2v-qp2m-jg93** e **GHSA-6g55-p6wh-862q** [high]. O
     `postcss` é direta e usada no **build de CSS** (Tailwind/autoprefixer), **não é
     dev-only**. Também foi adicionado ao bloco `overrides` como **`>=8.5.12`** para
@@ -96,7 +96,7 @@
     árvore, por isso os dois seletores separados — um `override` único quebraria o
     ramo 1.x.
   - `vite: 5.4.20` (já existente) — mantido como piso seguro do ramo 5.4.x.
-  - `postcss: >=8.5.12` (adicionado em 2026-12-13) — unifica a árvore do `postcss` (direta
+  - `postcss: >=8.5.12` (adicionado em 2026-12-10) — unifica a árvore do `postcss` (direta
     + aninhado no Next) no piso que fecha os três advisories do `postcss`.
   A direta `postcss` foi migrada de `8.4.30` para **`^8.5.12`** no fechamento (os
   advisories dela aplicam por ser usada no build de CSS); a direta `next` foi migrada

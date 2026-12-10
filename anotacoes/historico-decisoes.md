@@ -2,7 +2,7 @@
 
 > Acrescente novas entradas no topo desta lista, sempre com data.
 
-- **2026-12-14** — **Removido o override de `postcss` por causa de `EOVERRIDE`; `postcss`
+- **2026-12-10** — **Removido o override de `postcss` por causa de `EOVERRIDE`; `postcss`
   segue corrigido via dependência direta.** A regeneração do lock
   (`gerar-package-lock.yml`) e o CI abortaram em `npm install --package-lock-only` com
   `npm error code EOVERRIDE: Override for postcss@^8.5.12 conflicts with direct dependency`.
@@ -23,7 +23,7 @@
     nosso controle direto, já que o override que o unificaria é rejeitado pelo npm). Se
     aparecer no `audit`, entra como transitivo do Next, não como vulnerabilidade da direta.
 
-- **2026-12-13** — **Passo de FECHAMENTO: última correção viável (`postcss` → `^8.5.12`) +
+- **2026-12-10** — **Passo de FECHAMENTO: última correção viável (`postcss` → `^8.5.12`) +
   consolidação da documentação de segurança; modelo declarado PRONTO do ponto de vista de
   segurança de dependências**, commitado **direto na `main`** por decisão explícita do
   usuário nesta sessão (sobrepõe a seção 2 do `AGENTS.md`; sem trocar de branch / sem PR;
@@ -85,7 +85,7 @@
     `dependencies` e `>=8.5.12` em `overrides`; `vite 5.4.20` intacto). O CI é o gate
     autoritativo.
 
-- **2026-12-12** — **Fechamento dos 2 CRÍTICOS restantes (`tinypool`, via `vitest`) e dos
+- **2026-12-10** — **Fechamento dos 2 CRÍTICOS restantes (`tinypool`, via `vitest`) e dos
   demais avisos com fix viável — patch do `next` para `15.5.29` e subida do `vitest` para
   a linha 3.x (`^3.2.4`)**, commitado **direto na `main`** por decisão explícita do
   usuário nesta sessão (sobrepõe a seção 2 do `AGENTS.md`; sem trocar de branch / sem PR;
@@ -152,7 +152,7 @@
     intacto) e `vitest.config.ts` lido e confirmado como compatível com a API do
     Vitest 3. O CI é o gate autoritativo.
 
-- **2026-12-11** — **Migração do `next` para a major 15 (`15.5.28`) + alinhamento do
+- **2026-12-10** — **Migração do `next` para a major 15 (`15.5.28`) + alinhamento do
   `eslint-config-next` + atualização da documentação da stack**, commitado **direto na
   `main`** por decisão explícita do usuário nesta sessão (sobrepõe a seção 2 do
   `AGENTS.md`; sem trocar de branch / sem PR; "é só modelo").

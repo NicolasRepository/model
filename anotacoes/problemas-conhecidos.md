@@ -48,9 +48,9 @@
 
 ## Segurança
 
-> **2026-12-13 — ESTADO FINAL: segurança de dependências encerrada para o modelo.** Última
+> **2026-12-10 — ESTADO FINAL: segurança de dependências encerrada para o modelo.** Última
 > correção com fix aplicável: a direta `postcss` subiu de `8.4.30` → **`^8.5.12`** em
-> `dependencies`. (O override `postcss: ">=8.5.12"` foi **removido em 2026-12-14** porque o
+> `dependencies`. (O override `postcss: ">=8.5.12"` foi **removido em 2026-12-10** porque o
 > npm o recusava com `EOVERRIDE` — override divergente da dependência direta —, travando a
 > geração do lock e o CI; o `postcss` aninhado em `node_modules/next/node_modules/postcss`
 > fica agora como **resíduo transitivo** resolvido pelo Next. Ver `historico-decisoes.md`.)
@@ -66,7 +66,7 @@
 > exigiria majors que quebram a stack. O modelo está **pronto** do ponto de vista de
 > segurança de dependências. Ver `historico-decisoes.md` e `dividas-tecnicas.md`.
 
-> **2026-12-12 — Fechados os 2 críticos do `tinypool` (via `vitest`), os 3 moderate do
+> **2026-12-10 — Fechados os 2 críticos do `tinypool` (via `vitest`), os 3 moderate do
 > `next` e o high do `vite`; patch `next 15.5.29` + `vitest 3.x`.** Partindo de **18
 > vulnerabilidades (8 moderate, 8 high, 2 critical)** medidas pelo `npm audit` do CI no
 > HEAD `21b5b33`, o modelo subiu `next`/`eslint-config-next` de `15.5.28` → **`15.5.29`**
@@ -97,13 +97,13 @@
   "não-aplicável" na linha 14, também **estão fechados** na linha 15 e deixam de ser
   pendência.
 - **`postcss` (direta, usada no BUILD de CSS) — fechado pela subida para `^8.5.12`
-  (2026-12-13).** O `postcss` é dependência **direta** (`dependencies`) e também aparecia
+  (2026-12-10).** O `postcss` é dependência **direta** (`dependencies`) e também aparecia
   aninhado na árvore do Next. Como é usado no **build de CSS** (Tailwind/autoprefixer via
   `postcss.config.js`), **não é dev-only** e os advisories aplicam. A subida de `8.4.30`
   para **`^8.5.12`** fecha **GHSA-7fh5-64p2-3v2j** (patch 8.4.31), **GHSA-qx2v-qp2m-jg93**
   (patch 8.5.10) e **GHSA-6g55-p6wh-862q** [high] (patch 8.5.12). A faixa 8.5.x é compatível
   com Tailwind 3.3.x e Next 15. **O override `postcss: ">=8.5.12"` foi removido em
-  2026-12-14** porque o npm o rejeitava com `EOVERRIDE` (override divergente da dependência
+  2026-12-10** porque o npm o rejeitava com `EOVERRIDE` (override divergente da dependência
   direta), o que travava a geração do lock e o CI; sem ele, o `postcss` **direto** segue
   corrigido via dep direta `^8.5.12`, e o `postcss` **aninhado** em
   `node_modules/next/node_modules/postcss` passa a ser **resíduo transitivo** resolvido pelo
