@@ -2,6 +2,27 @@
 
 > Acrescente novas entradas no topo desta lista, sempre com data.
 
+- **2026-12-14** — **Removido o override de `postcss` por causa de `EOVERRIDE`; `postcss`
+  segue corrigido via dependência direta.** A regeneração do lock
+  (`gerar-package-lock.yml`) e o CI abortaram em `npm install --package-lock-only` com
+  `npm error code EOVERRIDE: Override for postcss@^8.5.12 conflicts with direct dependency`.
+  **Causa:** o `postcss` estava **duplicado** no `package.json` — como dependência direta
+  (`dependencies.postcss: "^8.5.12"`) **e** como override (`overrides.postcss: ">=8.5.12"`);
+  o npm recusa um override cujo valor difere da dependência direta do mesmo pacote, travando
+  o install e, por consequência, o CI.
+  - **Correção:** removida a linha `"postcss": ">=8.5.12"` do bloco `overrides`.
+    **Mantida** a direta `dependencies.postcss: "^8.5.12"`. Nada mais do `package.json` foi
+    tocado (demais `overrides` — `vite 5.4.20`, `esbuild ^0.25.10`, `nanoid ^3.3.8`,
+    `cross-spawn ^7.0.5`, `brace-expansion@1 ^1.1.12`, `brace-expansion@2 ^2.0.2` — e as
+    demais diretas seguem inalterados).
+  - **Efeito em segurança:** o `postcss` **direto** (o que o build de CSS usa via
+    `postcss.config.js`) continua **corrigido** em `^8.5.12`, fechando
+    **GHSA-7fh5-64p2-3v2j**, **GHSA-qx2v-qp2m-jg93** e **GHSA-6g55-p6wh-862q** [high]. Sem o
+    override, o `postcss` **aninhado** em `node_modules/next/node_modules/postcss` pode ficar
+    numa versão própria resolvida pelo Next; isso é **resíduo transitivo aceito** (fora do
+    nosso controle direto, já que o override que o unificaria é rejeitado pelo npm). Se
+    aparecer no `audit`, entra como transitivo do Next, não como vulnerabilidade da direta.
+
 - **2026-12-13** — **Passo de FECHAMENTO: última correção viável (`postcss` → `^8.5.12`) +
   consolidação da documentação de segurança; modelo declarado PRONTO do ponto de vista de
   segurança de dependências**, commitado **direto na `main`** por decisão explícita do

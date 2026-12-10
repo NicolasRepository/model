@@ -50,8 +50,10 @@
 
 > **2026-12-13 — ESTADO FINAL: segurança de dependências encerrada para o modelo.** Última
 > correção com fix aplicável: a direta `postcss` subiu de `8.4.30` → **`^8.5.12`** em
-> `dependencies` (e foi fixada em **`>=8.5.12`** no bloco `overrides`, para unificar a
-> árvore e cobrir também o `postcss` aninhado em `node_modules/next/node_modules/postcss`).
+> `dependencies`. (O override `postcss: ">=8.5.12"` foi **removido em 2026-12-14** porque o
+> npm o recusava com `EOVERRIDE` — override divergente da dependência direta —, travando a
+> geração do lock e o CI; o `postcss` aninhado em `node_modules/next/node_modules/postcss`
+> fica agora como **resíduo transitivo** resolvido pelo Next. Ver `historico-decisoes.md`.)
 > O `postcss` **não é dev-only**: é usado no **build de CSS** (Tailwind/autoprefixer via
 > `postcss.config.js`), então os advisories dele aplicam. O `^8.5.12` fecha os três:
 > **GHSA-7fh5-64p2-3v2j** (patch 8.4.31), **GHSA-qx2v-qp2m-jg93** (patch 8.5.10) e
@@ -99,10 +101,13 @@
   aninhado na árvore do Next. Como é usado no **build de CSS** (Tailwind/autoprefixer via
   `postcss.config.js`), **não é dev-only** e os advisories aplicam. A subida de `8.4.30`
   para **`^8.5.12`** fecha **GHSA-7fh5-64p2-3v2j** (patch 8.4.31), **GHSA-qx2v-qp2m-jg93**
-  (patch 8.5.10) e **GHSA-6g55-p6wh-862q** [high] (patch 8.5.12). Para **unificar a
-  árvore** e cobrir também o `postcss` aninhado em `node_modules/next/node_modules/postcss`,
-  o `postcss` foi fixado em **`>=8.5.12`** no bloco `overrides`. A faixa 8.5.x é compatível
-  com Tailwind 3.3.x e Next 15.
+  (patch 8.5.10) e **GHSA-6g55-p6wh-862q** [high] (patch 8.5.12). A faixa 8.5.x é compatível
+  com Tailwind 3.3.x e Next 15. **O override `postcss: ">=8.5.12"` foi removido em
+  2026-12-14** porque o npm o rejeitava com `EOVERRIDE` (override divergente da dependência
+  direta), o que travava a geração do lock e o CI; sem ele, o `postcss` **direto** segue
+  corrigido via dep direta `^8.5.12`, e o `postcss` **aninhado** em
+  `node_modules/next/node_modules/postcss` passa a ser **resíduo transitivo** resolvido pelo
+  Next (aceito). Ver `historico-decisoes.md`.
 - **`tinypool` "crítico" no `npm audit` — FALSO POSITIVO de range; risco ACEITO
   (documentado).** O `npm audit` sinaliza 2 críticos de `tinypool`
   (**GHSA-5gmw-xhrv-c9v3**, **GHSA-85c8-ppgw-ccpr** — Prototype Pollution → RCE), mas
