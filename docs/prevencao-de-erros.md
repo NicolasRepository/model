@@ -119,6 +119,12 @@ Next. Pode ser necessário em alguns ambientes de deploy, mas **conheça o trade
 você perde otimização automática e passa a ser responsável por dimensionar e servir
 imagens eficientes por conta própria.
 
+> **Nota de segurança:** manter o otimizador **desligado** (`unoptimized: true`) também
+> neutraliza o vetor do advisory **GHSA-9g9p-9gw9-jx7f** (DoS no Image Optimizer via
+> `remotePatterns`), que **não tem patch na linha 14** do Next. Se você **ligar** o
+> otimizador, reavalie esse risco e considere migrar para o Next 15 (patch em 15.5.10).
+> Ver [`../anotacoes/problemas-conhecidos.md`](../anotacoes/problemas-conhecidos.md).
+
 ## Frontend
 
 Os pontos abaixo são um **resumo** dos fundamentos; aprofunde conforme a feature.

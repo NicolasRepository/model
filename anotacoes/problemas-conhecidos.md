@@ -46,6 +46,36 @@
   produção; confirmar o alinhamento (ver também
   [`stack-e-deploy.md`](./stack-e-deploy.md)).
 
+## Segurança
+
+> **2026-12-10 — Risco residual aceito após subir o Next para 14.2.35.** A subida do
+> `next` de `14.2.33` para `14.2.35` fechou dois DoS críticos (GHSA-mwv6-3258-q52c,
+> patch 14.2.34; GHSA-5j59-xgg2-r9c4, patch 14.2.35). Restam três grupos de avisos no
+> `npm audit` do CI que **não** serão corrigidos agora; todos ficam **documentados e
+> aceitos** pelos motivos factuais abaixo (ver `historico-decisoes.md` para o racional
+> completo e `dividas-tecnicas.md` para a dívida de roadmap).
+
+- **GHSA-9g9p-9gw9-jx7f (DoS no Image Optimizer via `remotePatterns`) — não-aplicável
+  à configuração do template.** Não há patch na linha 14 (só em 15.5.10). O template
+  usa `images: { unoptimized: true }` em
+  [`../next.config.js`](../next.config.js): com o otimizador de imagem **desligado**, o
+  vetor via `remotePatterns` não é exercitado. Risco **não-aplicável** na configuração
+  atual; um projeto que ligue o otimizador de imagem precisa reavaliar (e aí migrar
+  para o Next 15 fecha o aviso).
+- **GHSA-h25m-26qc-wcjf (deserialização de requisição HTTP com RSC inseguro) —
+  não-aplicável ao uso atual.** Não há patch na linha 14 (só em 15.0.8). O aviso depende
+  de um padrão **inseguro de uso de React Server Components**; o template não tem
+  páginas/rotas reais (só um placeholder em `app/page.tsx`), então não exercita esse
+  padrão. Risco **não-aplicável** hoje; reavaliar quando houver rotas/handlers RSC reais
+  (migrar para o Next 15 fecha o aviso).
+- **Toolchain de lint (eslint 8 + `@typescript-eslint` v6 via `eslint-config-next` 14):
+  risco conhecido e aceito, dev-only.** Avisos high/moderate em `glob`/`minimatch`/
+  `rimraf`/`flat-cache`/`file-entry-cache`. São dependências **somente de
+  desenvolvimento** (ferramenta de lint), **não entram no bundle de produção**. O fix
+  exige migração **breaking** (eslint-config-next 16 / `@typescript-eslint` v8 /
+  eslint 9) — decisão de roadmap, fora do escopo de uma correção de segurança na major
+  14. O passo `npm audit` do CI segue **não-bloqueante** (`continue-on-error`).
+
 ## Frontend
 
 - _(Sem problemas registrados. Ex.: bug de renderização, incompatibilidade de

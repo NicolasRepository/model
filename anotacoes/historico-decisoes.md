@@ -2,6 +2,61 @@
 
 > Acrescente novas entradas no topo desta lista, sempre com data.
 
+- **2026-12-10** — **Subida do `next` para `14.2.35` (fecha 2 DoS críticos) +
+  documentação do risco residual aceito (Opção C / C1)**, commitado **direto na `main`**
+  por decisão explícita do usuário nesta sessão (sobrepõe a seção 2 do `AGENTS.md`; sem
+  trocar de branch / sem PR; "é só modelo").
+  - **O que mudou no `package.json`:** `next` de `14.2.33` → **`14.2.35`**
+    (`dependencies`) e `eslint-config-next` de `14.2.33` → **`14.2.35`**, para alinhar a
+    patch (o `eslint-config-next` acompanha a versão do Next; alinhar é seguro e
+    recomendado). **Mantivemo-nos na major 14** (NÃO subimos para 15). React, TypeScript
+    e o toolchain `@typescript-eslint`/`eslint` **não** foram tocados. O bloco
+    `overrides` de segurança permanece inalterado.
+  - **Racional (C1 — Opção C):** subir o Next à patch mais recente da **linha 14**
+    fecha os DoS críticos que têm correção nessa linha, sem assumir o risco/escopo de uma
+    migração breaking para o Next 15. Patch > major quando o objetivo é fechar CVE com o
+    mínimo de superfície de mudança num repositório-modelo estável.
+  - **Vulnerabilidades fechadas:** **GHSA-mwv6-3258-q52c** (DoS; patch 14.2.34) e
+    **GHSA-5j59-xgg2-r9c4** (DoS; patch 14.2.35), ambos cobertos por `<= 14.2.35`.
+  - **Riscos residuais aceitos (documentados em `problemas-conhecidos.md`):**
+    - **GHSA-9g9p-9gw9-jx7f** (DoS no Image Optimizer via `remotePatterns`): **sem patch
+      na linha 14** (só 15.5.10). **Não-aplicável** aqui porque o template usa
+      `images: { unoptimized: true }` em `next.config.js` (confirmado por leitura) — com
+      o otimizador desligado, o vetor via `remotePatterns` não roda.
+    - **GHSA-h25m-26qc-wcjf** (deserialização de requisição HTTP com RSC inseguro):
+      **sem patch na linha 14** (só 15.0.8). **Não-aplicável** porque depende de um
+      padrão inseguro de uso de RSC que o template (sem rotas/páginas reais, só o
+      placeholder `app/page.tsx`) não exercita.
+    - Ambos têm patch na **linha 15** (15.0.8 / 15.5.10); fechá-los de fato é decisão de
+      **roadmap** (migração ao Next 15), fora do escopo de uma correção na major 14 — ver
+      `dividas-tecnicas.md`.
+    - **Toolchain de lint (grupo B — dev-only):** avisos high/moderate em
+      `glob`/`minimatch`/`rimraf`/`flat-cache`/`file-entry-cache`, vindos de `eslint 8` +
+      `@typescript-eslint` v6 (dependências de `eslint-config-next` 14). **Não entram no
+      bundle de produção.** Fix exige migração breaking (eslint-config-next 16 /
+      `@typescript-eslint` v8 / eslint 9) — **risco conhecido e aceito**, registrado como
+      roadmap. O passo `npm audit` do CI segue **não-bloqueante** (`continue-on-error`),
+      como antes.
+  - **Dependência de ordem lock × package.json (crítico):** alterar o `next` no
+    `package.json` deixa o `package-lock.json` versionado **dessincronizado**; `npm ci`
+    então falharia por **EUSAGE**. Mas o `ci.yml` já tem **fallback controlado**: se o
+    `npm ci` falhar por dessincronia, emite `::warning::` e cai para `npm install`,
+    seguindo a validação — o CI fica **verde** nessa janela. Após o push, o
+    **orquestrador** deve disparar o workflow **`gerar-package-lock.yml`**
+    (`branch_base = main`) num runner com npm, que regenera o lock honrando o novo `next`
+    e o commita na `main`; aí o `npm ci` volta a passar de primeira. (O commit do lock
+    pelo runner usa o `GITHUB_TOKEN` e **não** redispara o CI; o próximo commit normal do
+    orquestrador exercita o `npm ci` já sincronizado.)
+  - **Ordem de entrega para o orquestrador:** (1) push deste commit na `main` → dispara o
+    CI (pode cair no fallback `npm install` nesta janela; segue verde); (2) disparar
+    `gerar-package-lock.yml` (`branch_base = main`) para regenerar o lock com o novo
+    `next`; (3) conferir a queda da contagem no `npm audit` do CI após a regeneração.
+  - **Não validado localmente (403):** esta sandbox **não** acessa o registro npm; nada
+    de `npm`/`vitest`/`build`/`lint` rodou aqui. Validação por **revisão**: `package.json`
+    conferido como JSON bem-formado via `node -e` (next e eslint-config-next em
+    `14.2.35`) e leitura do `next.config.js` confirmando `images.unoptimized = true`. O CI
+    é o gate autoritativo.
+
 - **2026-12-10** — **Adição do gatilho `workflow_dispatch` ao CI (`ci.yml`)**,
   commitado **direto na `main`** por decisão explícita do usuário nesta sessão
   (sobrepõe a seção 2 do `AGENTS.md`; sem trocar de branch / sem PR).

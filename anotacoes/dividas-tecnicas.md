@@ -66,4 +66,23 @@
   voltar a passar. Enquanto isso, o `ci.yml` faz fallback para `npm install` se o
   `npm ci` acusar dessincronia (ver próximo item). O passo `npm audit` no CI segue
   não-bloqueante (`continue-on-error`).
+- **Roadmap de segurança: migrar para o Next 15 fecha os dois DoS restantes da linha
+  14.** Após subir o `next` para `14.2.35` (fecha GHSA-mwv6-3258-q52c e
+  GHSA-5j59-xgg2-r9c4), restam **dois DoS sem patch na linha 14**:
+  GHSA-9g9p-9gw9-jx7f (Image Optimizer via `remotePatterns`; patch em 15.5.10) e
+  GHSA-h25m-26qc-wcjf (deserialização de requisição HTTP com RSC inseguro; patch em
+  15.0.8). Hoje ambos estão **documentados como risco residual não-aplicável** à
+  configuração do template (`images.unoptimized = true` e ausência de rotas RSC reais —
+  ver `problemas-conhecidos.md`). **Nota de roadmap:** um projeto que adote este modelo
+  e queira fechá-los de fato deve avaliar a **migração para a major 15** do Next (que
+  também é breaking e deve ser tratada como tarefa própria, não como patch de
+  segurança). Mantivemo-nos na major 14 nesta rodada por estabilidade (decisão C1).
+- **Roadmap de segurança: migrar o toolchain de lint fecha o grupo high/moderate
+  dev-only.** Os avisos em `glob`/`minimatch`/`rimraf`/`flat-cache`/`file-entry-cache`
+  vêm de `eslint 8` + `@typescript-eslint` v6, puxados por `eslint-config-next` 14. São
+  **dev-only** (não entram no bundle de produção) e estão **aceitos** por ora. Fechá-los
+  exige migração **breaking**: `eslint-config-next` 16, `@typescript-eslint` v8 e
+  eslint 9 (flat config). **Nota de roadmap:** tratar como tarefa dedicada de
+  atualização de toolchain, não como patch pontual; o passo `npm audit` do CI segue
+  não-bloqueante enquanto isso.
 - _(Acrescente aqui as dívidas específicas do seu projeto.)_
