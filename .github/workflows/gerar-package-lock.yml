@@ -1,0 +1,93 @@
+name: Gerar package-lock.json
+
+# Workflow dedicado e acionado MANUALMENTE (workflow_dispatch). Ele existe para
+# resolver uma dívida técnica conhecida (ver anotacoes/dividas-tecnicas.md): o
+# repositório não versiona um package-lock.json porque o ambiente de preparo não
+# tem acesso ao registro npm (`npm install` falha com HTTP 403). O runner do
+# GitHub, por outro lado, TEM acesso ao npm — então aqui geramos o lock com
+# `npm install` e o trazemos de volta ao repositório por meio de um Pull Request.
+#
+# Por que PR (e não push direto)? A seção 2 do AGENTS.md proíbe commits diretos em
+# `main` e `develop`: todo trabalho passa por uma branch `issue/*` promovida via PR.
+# Este workflow respeita esse fluxo abrindo uma branch `issue/gerar-package-lock`
+# e um PR contra a branch-alvo (padrão: develop).
+on:
+  workflow_dispatch:
+    inputs:
+      branch_base:
+        description: "Branch-alvo do PR (deve seguir o fluxo issue/* -> develop -> main)"
+        required: false
+        default: develop
+
+# Permissões mínimas necessárias: escrever conteúdo (criar a branch/commit) e
+# abrir pull requests. Usa o GITHUB_TOKEN padrão do Actions; nenhum segredo extra.
+permissions:
+  contents: write
+  pull-requests: write
+
+# Evita execuções concorrentes do mesmo workflow sobrescrevendo a branch de trabalho.
+concurrency:
+  group: gerar-package-lock
+  cancel-in-progress: true
+
+jobs:
+  gerar-lock:
+    name: Gera e versiona o package-lock.json
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout da branch-alvo
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.branch_base }}
+
+      - name: Configura Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # Gera o lock a partir do package.json. Usamos `npm install` porque é
+      # justamente ele que produz/atualiza o package-lock.json. `npm ci` NÃO serve
+      # aqui: ele exige um lock já consistente, que é o que estamos criando.
+      - name: Gera o package-lock.json
+        run: npm install --package-lock-only
+
+      # Abre um PR com o lock gerado. A identidade de commit usada é a do bot padrão
+      # do Actions (github-actions[bot]); o hook .githooks/commit-msg só roda em
+      # commits locais (core.hooksPath é config de clone local), não nos do runner,
+      # então não há conflito com a trava de identidade do template.
+      #
+      # Segurança de CI (docs/prevencao-de-erros.md): referenciamos apenas as
+      # variáveis específicas de cada passo. NÃO há dump de ambiente
+      # (printenv/env/set); o GH_TOKEN recebe só o GITHUB_TOKEN padrão do Actions.
+      - name: Abre PR com o lock
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BRANCH_BASE: ${{ github.event.inputs.branch_base }}
+        run: |
+          set -e
+
+          if git diff --quiet -- package-lock.json; then
+            echo "package-lock.json não mudou; nada a commitar."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          branch_trabalho="issue/gerar-package-lock"
+          git checkout -b "$branch_trabalho"
+          git add package-lock.json
+          git commit -m "chore: gera package-lock.json via CI"
+          git push --force-with-lease origin "$branch_trabalho"
+
+          # Abre o PR somente se ainda não houver um aberto para esta branch.
+          if [ -z "$(gh pr list --head "$branch_trabalho" --state open --json number --jq '.[].number')" ]; then
+            gh pr create \
+              --base "$BRANCH_BASE" \
+              --head "$branch_trabalho" \
+              --title "chore: gera package-lock.json via CI" \
+              --body "Lock gerado automaticamente num runner com acesso ao npm. Ver anotacoes/dividas-tecnicas.md."
+          else
+            echo "Já existe um PR aberto para $branch_trabalho; apenas atualizei a branch."
+          fi

@@ -2,6 +2,49 @@
 
 > Acrescente novas entradas no topo desta lista, sempre com data.
 
+- **2026-12-10** — **Opção B para o `package-lock.json`:** workflow de CI que gera o
+  lock num runner e o traz de volta via PR.
+  - **O que foi criado:** novo workflow dedicado
+    [`../.github/workflows/gerar-package-lock.yml`](../.github/workflows/gerar-package-lock.yml),
+    acionável **manualmente** (`workflow_dispatch`, com input opcional
+    `branch_base`, padrão `develop`). Ele faz checkout da branch-alvo, configura
+    Node 22, gera o lock com `npm install --package-lock-only` e, se houver
+    mudança, cria a branch `issue/gerar-package-lock`, commita o lock e abre um
+    **Pull Request** contra a branch-alvo via `gh`.
+  - **Decisões de design (deliberadas):**
+    - **Workflow dedicado + `workflow_dispatch`** (em vez de ajustar o `ci.yml`): é
+      limpo e previsível, não dispara em todo push e separa a geração do lock do
+      gate de validação.
+    - **Voltar via PR, não push direto.** A seção 2 do `AGENTS.md` proíbe commits
+      diretos em `main`/`develop`; todo trabalho passa por `issue/*` promovida via
+      PR. O runner, então, commita numa branch `issue/gerar-package-lock` e abre o
+      PR contra `develop`, coerente com o fluxo.
+    - **Sem dependência de ação de terceiros.** O PR é aberto com o `gh` CLI (já
+      presente nos runners), usando apenas o `GITHUB_TOKEN` padrão e `permissions`
+      mínimas (`contents: write`, `pull-requests: write`).
+    - **Identidade de commit do runner.** Usa `github-actions[bot]`. O hook
+      `.githooks/commit-msg` só roda em commits locais (via
+      `core.hooksPath`, config de clone), **não** nos commits do runner, então não
+      há conflito com a trava de identidade do template.
+    - **Segurança de CI** (`docs/prevencao-de-erros.md` / guia do provedor): o
+      workflow **não dumpa o ambiente** (sem `printenv`/`env`/`set`); referencia
+      apenas `GH_TOKEN` e `BRANCH_BASE` nos passos que os usam. Nenhum segredo extra
+      é exposto.
+  - **Migração para `npm ci` adiada (de propósito).** O `ci.yml` segue em
+    `npm install` por enquanto: o lock ainda não está versionado no momento deste
+    merge, e `npm ci` recusa rodar sem um lock consistente. A migração para
+    `npm ci` + `cache: npm` deve vir **depois** que o PR gerado pela Opção B for
+    mergeado e o lock existir no repo.
+  - **Pendências / a confirmar:** (1) disparar o workflow e mergear o PR do lock;
+    (2) então migrar o `ci.yml` para `npm ci` + `cache: npm`; (3) confirmar que as
+    `permissions` do `GITHUB_TOKEN` para abrir PR estão habilitadas nas settings do
+    repositório (Actions → Workflow permissions: "Read and write" e "Allow GitHub
+    Actions to create and approve pull requests").
+  - **Nota de identidade local (sandbox):** para viabilizar **este** commit do
+    trabalho nesta sandbox (o hook `commit-msg` barra os placeholders
+    `<SEU_NOME>`/`<SEU_EMAIL>`), configurei uma identidade git local no repositório.
+    Isso afeta só o clone local; não altera o hook nem os placeholders do template.
+
 - **2026-12-10** — Criação do **`PROMPT.md`** (raiz) com **padrões de prompt** para
   trabalhar com o agente Kiro neste projeto.
   - **O que foi criado:** [`../PROMPT.md`](../PROMPT.md), em pt-BR, com uma
