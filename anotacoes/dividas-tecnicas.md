@@ -8,9 +8,19 @@
   ao registro npm (onde `npm install` falha com `403`). O CI usa `npm install` (não
   `npm ci`), então ele resolve a árvore a partir do `package.json` — mas essa
   resolução acontece só na máquina efêmera do CI e não volta ao repositório.
-  **Ação:** em qualquer máquina com acesso ao npm, rodar `npm install`, depois
-  `git add package-lock.json` e commitar o lock. Só depois disso dá para migrar o
-  CI para `npm ci` + `cache: npm` (o `npm ci` recusa rodar sem um lock consistente).
+  **Status: em andamento (Opção B).** Esta dívida está sendo endereçada por um
+  workflow dedicado em
+  [`../.github/workflows/gerar-package-lock.yml`](../.github/workflows/gerar-package-lock.yml),
+  acionável manualmente (`workflow_dispatch`). Ele roda num runner do GitHub (com
+  acesso ao npm), gera o lock com `npm install --package-lock-only` e o traz de
+  volta via **Pull Request** a partir de uma branch `issue/gerar-package-lock` (não
+  faz commit direto em `develop`/`main`, respeitando a seção 2 do `AGENTS.md`). Usa
+  o `GITHUB_TOKEN` padrão e a identidade `github-actions[bot]`.
+  **Ação pendente:** disparar o workflow, revisar e mergear o PR para que o lock
+  entre no repositório. **Só depois** dá para migrar o CI (`ci.yml`) para `npm ci`
+  + `cache: npm` — o `npm ci` recusa rodar sem um lock consistente, então essa
+  migração foi deixada deliberadamente para um passo posterior (o lock ainda não
+  está versionado no momento deste merge).
 - **Revisar a saída do `npm audit`.** O CI roda `npm audit --audit-level=high` de
   forma **não-bloqueante** (`continue-on-error`); use a saída desse passo como
   ponto de partida para tratar vulnerabilidades de dependências.
