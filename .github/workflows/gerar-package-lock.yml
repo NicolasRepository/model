@@ -5,25 +5,26 @@ name: Gerar package-lock.json
 # repositório não versiona um package-lock.json porque o ambiente de preparo não
 # tem acesso ao registro npm (`npm install` falha com HTTP 403). O runner do
 # GitHub, por outro lado, TEM acesso ao npm — então aqui geramos o lock com
-# `npm install` e o trazemos de volta ao repositório por meio de um Pull Request.
+# `npm install` e o commitamos de volta ao repositório.
 #
-# Por que PR (e não push direto)? A seção 2 do AGENTS.md proíbe commits diretos em
-# `main` e `develop`: todo trabalho passa por uma branch `issue/*` promovida via PR.
-# Este workflow respeita esse fluxo abrindo uma branch `issue/gerar-package-lock`
-# e um PR contra a branch-alvo (padrão: develop).
+# Destino do lock: commit DIRETO na branch-alvo (padrão: main). Neste repositório-
+# modelo o usuário optou por trabalhar direto na main, sem o atrito de abrir
+# branches issue/* e PRs só para versionar o lock (decisão registrada em
+# anotacoes/historico-decisoes.md; sobrepõe o fluxo da seção 2 do AGENTS.md para
+# este caso específico). Como não abrimos PR, basta `contents: write`.
 on:
   workflow_dispatch:
     inputs:
       branch_base:
-        description: "Branch-alvo do PR (deve seguir o fluxo issue/* -> develop -> main)"
+        description: "Branch-alvo que receberá o commit do lock (padrão: main)"
         required: false
-        default: develop
+        default: main
 
-# Permissões mínimas necessárias: escrever conteúdo (criar a branch/commit) e
-# abrir pull requests. Usa o GITHUB_TOKEN padrão do Actions; nenhum segredo extra.
+# Permissão mínima necessária: escrever conteúdo (commit + push na branch-alvo).
+# Sem abrir PR, NÃO é preciso `pull-requests: write`. Usa o GITHUB_TOKEN padrão do
+# Actions; nenhum segredo extra.
 permissions:
   contents: write
-  pull-requests: write
 
 # Evita execuções concorrentes do mesmo workflow sobrescrevendo a branch de trabalho.
 concurrency:
@@ -52,22 +53,26 @@ jobs:
       - name: Gera o package-lock.json
         run: npm install --package-lock-only
 
-      # Abre um PR com o lock gerado. A identidade de commit usada é a do bot padrão
-      # do Actions (github-actions[bot]); o hook .githooks/commit-msg só roda em
-      # commits locais (core.hooksPath é config de clone local), não nos do runner,
-      # então não há conflito com a trava de identidade do template.
+      # Commita o lock gerado DIRETO na branch-alvo. A identidade de commit usada é
+      # a do bot padrão do Actions (github-actions[bot]); o hook .githooks/commit-msg
+      # só roda em commits locais (core.hooksPath é config de clone local), não nos
+      # do runner, então não há conflito com a trava de identidade do template.
       #
       # Segurança de CI (docs/prevencao-de-erros.md): referenciamos apenas as
       # variáveis específicas de cada passo. NÃO há dump de ambiente
-      # (printenv/env/set); o GH_TOKEN recebe só o GITHUB_TOKEN padrão do Actions.
-      - name: Abre PR com o lock
+      # (printenv/env/set); usamos apenas o GITHUB_TOKEN padrão do Actions.
+      - name: Commita o lock na branch-alvo
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           BRANCH_BASE: ${{ github.event.inputs.branch_base }}
         run: |
           set -e
 
-          if git diff --quiet -- package-lock.json; then
+          # Detecta mudança levando em conta arquivos NOVOS/untracked. Na primeira
+          # geração o package-lock.json ainda não é rastreado pelo git, e
+          # `git diff` (sem --cached) NÃO enxerga untracked — por isso usamos
+          # `git status --porcelain`, que lista tanto arquivos novos quanto
+          # modificados. Saída vazia => nada a commitar.
+          if [ -z "$(git status --porcelain -- package-lock.json)" ]; then
             echo "package-lock.json não mudou; nada a commitar."
             exit 0
           fi
@@ -75,19 +80,8 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          branch_trabalho="issue/gerar-package-lock"
-          git checkout -b "$branch_trabalho"
           git add package-lock.json
           git commit -m "chore: gera package-lock.json via CI"
-          git push --force-with-lease origin "$branch_trabalho"
-
-          # Abre o PR somente se ainda não houver um aberto para esta branch.
-          if [ -z "$(gh pr list --head "$branch_trabalho" --state open --json number --jq '.[].number')" ]; then
-            gh pr create \
-              --base "$BRANCH_BASE" \
-              --head "$branch_trabalho" \
-              --title "chore: gera package-lock.json via CI" \
-              --body "Lock gerado automaticamente num runner com acesso ao npm. Ver anotacoes/dividas-tecnicas.md."
-          else
-            echo "Já existe um PR aberto para $branch_trabalho; apenas atualizei a branch."
-          fi
+          # Push direto na branch-alvo (checkout atual). --force-with-lease protege
+          # contra sobrescrever um push concorrente feito entre o checkout e aqui.
+          git push --force-with-lease origin "HEAD:$BRANCH_BASE"

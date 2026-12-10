@@ -2,6 +2,60 @@
 
 > Acrescente novas entradas no topo desta lista, sempre com data.
 
+- **2026-12-10** — **Correção do bug do workflow do lock + migração do CI para
+  `npm ci`**, ambos commitados **direto na `main`** por decisão do usuário nesta
+  sessão (sem trocar de branch / sem PR; a `main` não tem branch protection).
+  - **Bug corrigido** em
+    [`../.github/workflows/gerar-package-lock.yml`](../.github/workflows/gerar-package-lock.yml):
+    o passo que trazia o lock de volta detectava mudança com
+    `git diff --quiet -- package-lock.json`. Como o `package-lock.json` **nunca
+    existiu** no repo, o git o tratava como **untracked**, e `git diff` (sem
+    `--cached`/`git add`) não enxerga untracked — então o passo acusava "nada a
+    commitar" e abortava antes de criar branch/commit/PR. Resultado observado nos
+    logs do runner: `npm install --package-lock-only` resolvia 650 pacotes com
+    sucesso, mas nenhum lock era versionado. **Fix:** detectar mudança com
+    `git status --porcelain -- package-lock.json` (não-vazio => há algo a commitar),
+    que cobre arquivos novos/untracked e também atualizações posteriores.
+  - **Destino do lock mudou para commit direto na branch-alvo.** Removida a lógica
+    de criar branch `issue/gerar-package-lock` e abrir PR via `gh`; no lugar,
+    `git add` + `git commit` + `git push --force-with-lease origin HEAD:$BRANCH_BASE`
+    direto na branch de checkout. O input `branch_base` teve o **default alterado de
+    `develop` para `main`** (e o texto do input atualizado). Isso é coerente com a
+    decisão explícita do usuário de trabalhar direto na `main` neste repositório-
+    modelo (sobrepõe o fluxo da seção 2 do `AGENTS.md` só para este caso).
+  - **Permissões reduzidas.** Sem abrir PR, `permissions` caiu de
+    `contents: write` + `pull-requests: write` para apenas **`contents: write`**.
+    Mantida a identidade `github-actions[bot]`, o uso exclusivo do `GITHUB_TOKEN`
+    padrão e a ausência de dump de ambiente (sem `printenv`/`env`/`set`).
+  - **CI (`ci.yml`) migrado para `npm ci` + `cache: npm`, mas CONDICIONADO à
+    presença do lock.** Um passo (`id: lock`) detecta se `package-lock.json` existe:
+    se **existe**, usa `setup-node` com `cache: npm` e roda `npm ci`; se **não
+    existe**, usa `setup-node` sem cache e cai para `npm install`. Motivo
+    (dependência de ordem): o lock só entra no repo **depois** que o usuário rodar o
+    workflow corrigido; enquanto isso, `npm ci` recusaria rodar e o `cache: npm`
+    falharia por falta do lock como chave de hash. O condicional evita a armadilha
+    "verde agora, vermelho quando o lock entrar". Documentado no próprio YAML e em
+    `dividas-tecnicas.md`.
+  - **Decisões e racional:**
+    - **Commit direto na `main`** (em vez de PR/branches): pedido explícito do
+      usuário para este modelo, que não está em produção e cuja `main` não tem
+      branch protection. Menos atrito para versionar um artefato mecânico (o lock).
+    - **`git status --porcelain`** em vez de `git diff`: é a forma correta de
+      detectar mudança que **inclui arquivos novos**, cobrindo tanto a primeira
+      geração quanto atualizações do lock já versionado.
+    - **Migração do CI condicionada**: entrega a migração pronta sem quebrar o CI
+      no intervalo em que o lock ainda não existe, com a dependência de ordem
+      documentada para não virar armadilha.
+  - **Pendências / a confirmar:** (1) o usuário precisa **disparar o workflow
+    corrigido** para o lock ser gerado e commitado na `main`; (2) depois que o lock
+    existir, o CI passa a usar `npm ci` + cache automaticamente (opcionalmente
+    remover o fallback `npm install` e o condicional); (3) **revisar as 19
+    vulnerabilidades** reportadas pelo `npm audit` do runner (3 críticas, 11 altas)
+    — o passo de audit no CI segue não-bloqueante (`continue-on-error`).
+  - **Nota de identidade local (sandbox):** os commits deste lote usam a identidade
+    git local já configurada no clone (`git config user.name/email`), não os
+    placeholders do template; isso afeta só o clone local.
+
 - **2026-12-10** — **Opção B para o `package-lock.json`:** workflow de CI que gera o
   lock num runner e o traz de volta via PR.
   - **O que foi criado:** novo workflow dedicado

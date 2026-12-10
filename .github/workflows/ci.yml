@@ -24,18 +24,49 @@ jobs:
       - name: Checkout do repositório
         uses: actions/checkout@v4
 
-      - name: Configura Node.js
+      # Detecta se o package-lock.json já está versionado. DEPENDÊNCIA DE ORDEM
+      # (ver anotacoes/dividas-tecnicas.md): o lock só passa a existir DEPOIS que o
+      # workflow `gerar-package-lock.yml` for disparado e commitar o arquivo na
+      # branch. Enquanto o lock NÃO existir, `npm ci` recusaria rodar e o
+      # `cache: npm` do setup-node falharia ("lock file is not found"). Por isso a
+      # migração para `npm ci` + cache é CONDICIONADA à presença do lock: ausente =>
+      # `npm install` sem cache; presente => `npm ci` + cache. Assim o CI não fica
+      # "verde até o lock entrar e vermelho depois".
+      - name: Detecta package-lock.json
+        id: lock
+        run: |
+          if [ -f package-lock.json ]; then
+            echo "existe=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "existe=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Com lock: habilita o cache de npm (requer o lock como chave de hash) e,
+      # abaixo, usa `npm ci` para um install reproduzível.
+      - name: Configura Node.js (com cache de npm)
+        if: steps.lock.outputs.existe == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      # Sem lock: setup-node sem cache (o cache exigiria o lock como chave).
+      - name: Configura Node.js (sem cache)
+        if: steps.lock.outputs.existe == 'false'
         uses: actions/setup-node@v4
         with:
           node-version: 22
 
-      # Usamos `npm install` (e não `npm ci`) porque o modelo NÃO versiona um
-      # package-lock.json (ele precisa ser gerado numa máquina com acesso ao
-      # registro npm — ver anotacoes/dividas-tecnicas.md). Assim o install resolve
-      # a árvore a partir do package.json sem exigir um lock em sincronia. Quando o
-      # lock for gerado e commitado, pode-se trocar por `npm ci` + `cache: npm` no
-      # passo acima para builds mais reproduzíveis.
-      - name: Instala dependências
+      # Install reproduzível quando há lock versionado.
+      - name: Instala dependências (npm ci)
+        if: steps.lock.outputs.existe == 'true'
+        run: npm ci
+
+      # Fallback enquanto o lock não existe: resolve a árvore a partir do
+      # package.json. Remova este passo (e o condicional acima) quando o lock
+      # estiver versionado em definitivo.
+      - name: Instala dependências (npm install, fallback sem lock)
+        if: steps.lock.outputs.existe == 'false'
         run: npm install
 
       # Auditoria de dependências: dá visibilidade contínua a vulnerabilidades
