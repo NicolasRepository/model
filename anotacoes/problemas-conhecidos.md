@@ -48,33 +48,39 @@
 
 ## Segurança
 
-> **2026-12-10 — Risco residual aceito após subir o Next para 14.2.35.** A subida do
-> `next` de `14.2.33` para `14.2.35` fechou dois DoS críticos (GHSA-mwv6-3258-q52c,
-> patch 14.2.34; GHSA-5j59-xgg2-r9c4, patch 14.2.35). Restam três grupos de avisos no
-> `npm audit` do CI que **não** serão corrigidos agora; todos ficam **documentados e
-> aceitos** pelos motivos factuais abaixo (ver `historico-decisoes.md` para o racional
-> completo e `dividas-tecnicas.md` para a dívida de roadmap).
+> **2026-12-11 — Next migrado para a major 15 (`15.5.28`); RCE críticos e demais CVEs
+> do Next fechados.** Durante a sessão, o GitHub Advisory DB publicou novos CVEs que
+> afetam **toda a linha 14** do Next (inclusive `14.2.35`) e **sem patch na linha 14** —
+> só na 15.x. Entre eles, três **RCE** (dois não-autenticados) e vários high. Por isso o
+> modelo foi migrado da `14.2.35` para o **Next `15.5.28`** (piso que cobre todos os
+> advisories listados), e o `eslint-config-next` acompanhou para a mesma versão. Isso
+> **supera** as notas antigas desta seção (escritas quando o plano era permanecer na
+> linha 14 com DoS residual "aceito"): aqueles DoS e os novos RCE **foram fechados** pela
+> dependência direta `next >= 15.5.28`.
 
-- **GHSA-9g9p-9gw9-jx7f (DoS no Image Optimizer via `remotePatterns`) — não-aplicável
-  à configuração do template.** Não há patch na linha 14 (só em 15.5.10). O template
-  usa `images: { unoptimized: true }` em
-  [`../next.config.js`](../next.config.js): com o otimizador de imagem **desligado**, o
-  vetor via `remotePatterns` não é exercitado. Risco **não-aplicável** na configuração
-  atual; um projeto que ligue o otimizador de imagem precisa reavaliar (e aí migrar
-  para o Next 15 fecha o aviso).
-- **GHSA-h25m-26qc-wcjf (deserialização de requisição HTTP com RSC inseguro) —
-  não-aplicável ao uso atual.** Não há patch na linha 14 (só em 15.0.8). O aviso depende
-  de um padrão **inseguro de uso de React Server Components**; o template não tem
-  páginas/rotas reais (só um placeholder em `app/page.tsx`), então não exercita esse
-  padrão. Risco **não-aplicável** hoje; reavaliar quando houver rotas/handlers RSC reais
-  (migrar para o Next 15 fecha o aviso).
-- **Toolchain de lint (eslint 8 + `@typescript-eslint` v6 via `eslint-config-next` 14):
+- **RCE/CVEs do Next — fechados pela subida para `15.5.28`.** Os advisories abaixo
+  **não tinham patch na linha 14** e **estão corrigidos** na 15.5.x que o modelo agora
+  usa:
+  - **GHSA-p293-qw3h-jr36** — RCE **não-autenticado** em servidores Windows (patch
+    15.5.24).
+  - **GHSA-2xp9-vwfh-vxw4** — RCE via Image Optimization API (AVIF) (patch 15.5.24).
+  - **GHSA-2464-fhr4-w9xw** — RCE via Image Optimization API (SVG) (patch 15.5.28; é o
+    piso mais alto, define a versão escolhida).
+  - **GHSA-955p-x3mx-jcvp** — disclosure de Server Functions (patch 15.5.21).
+  - Além de SSRF, cache poisoning e XSS com CSP nonces, todos corrigidos na faixa 15.5.x.
+  Os antigos **GHSA-9g9p-9gw9-jx7f** (DoS no Image Optimizer) e **GHSA-h25m-26qc-wcjf**
+  (deserialização HTTP com RSC inseguro), que antes eram tratados como risco residual
+  "não-aplicável" na linha 14, também **estão fechados** na linha 15 e deixam de ser
+  pendência.
+- **Toolchain de lint (eslint 8 + `@typescript-eslint` v6 via `eslint-config-next` 15):
   risco conhecido e aceito, dev-only.** Avisos high/moderate em `glob`/`minimatch`/
   `rimraf`/`flat-cache`/`file-entry-cache`. São dependências **somente de
-  desenvolvimento** (ferramenta de lint), **não entram no bundle de produção**. O fix
-  exige migração **breaking** (eslint-config-next 16 / `@typescript-eslint` v8 /
-  eslint 9) — decisão de roadmap, fora do escopo de uma correção de segurança na major
-  14. O passo `npm audit` do CI segue **não-bloqueante** (`continue-on-error`).
+  desenvolvimento** (ferramenta de lint), **não entram no bundle de produção**. Mesmo
+  com o `eslint-config-next` em 15, o template mantém `eslint 8` + `@typescript-eslint`
+  v6; fechar esse grupo exige migração **breaking** do toolchain de lint
+  (`@typescript-eslint` v8 / eslint 9 flat config, e o preset do `eslint-config-next`
+  correspondente) — decisão de roadmap, fora do escopo desta correção de segurança do
+  Next. O passo `npm audit` do CI segue **não-bloqueante** (`continue-on-error`).
 
 ## Frontend
 

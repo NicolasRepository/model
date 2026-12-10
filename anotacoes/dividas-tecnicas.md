@@ -59,30 +59,33 @@
     árvore, por isso os dois seletores separados — um `override` único quebraria o
     ramo 1.x.
   - `vite: 5.4.20` (já existente) — mantido como piso seguro do ramo 5.4.x.
-  As diretas (`next 14.2.33`, `postcss 8.4.30`) já estavam em versões corrigidas.
+  A direta `postcss 8.4.30` já estava em versão corrigida; a direta `next` foi migrada
+  para `15.5.28` (ver item de roadmap abaixo, agora **realizado**).
   **Ação pendente (ORDEM):** como o `package.json` mudou, o `package-lock.json`
   versionado ficou **dessincronizado**; é preciso **regenerar o lock** via
   `gerar-package-lock.yml` (num runner, que honra os `overrides`) para `npm ci`
   voltar a passar. Enquanto isso, o `ci.yml` faz fallback para `npm install` se o
   `npm ci` acusar dessincronia (ver próximo item). O passo `npm audit` no CI segue
   não-bloqueante (`continue-on-error`).
-- **Roadmap de segurança: migrar para o Next 15 fecha os dois DoS restantes da linha
-  14.** Após subir o `next` para `14.2.35` (fecha GHSA-mwv6-3258-q52c e
-  GHSA-5j59-xgg2-r9c4), restam **dois DoS sem patch na linha 14**:
-  GHSA-9g9p-9gw9-jx7f (Image Optimizer via `remotePatterns`; patch em 15.5.10) e
-  GHSA-h25m-26qc-wcjf (deserialização de requisição HTTP com RSC inseguro; patch em
-  15.0.8). Hoje ambos estão **documentados como risco residual não-aplicável** à
-  configuração do template (`images.unoptimized = true` e ausência de rotas RSC reais —
-  ver `problemas-conhecidos.md`). **Nota de roadmap:** um projeto que adote este modelo
-  e queira fechá-los de fato deve avaliar a **migração para a major 15** do Next (que
-  também é breaking e deve ser tratada como tarefa própria, não como patch de
-  segurança). Mantivemo-nos na major 14 nesta rodada por estabilidade (decisão C1).
+- **Migração para o Next 15 — REALIZADA (segurança).** A dívida de roadmap "migrar para
+  a major 15" foi **executada**: o `next` subiu de `14.2.35` para **`15.5.28`** (e o
+  `eslint-config-next` acompanhou). O gatilho foi a publicação, durante a sessão, de
+  novos CVEs que atingem **toda a linha 14** (inclusive `14.2.35`) **sem patch nessa
+  linha** — três RCE (dois não-autenticados) e vários high, todos corrigidos só na
+  15.5.x (piso `15.5.28`, por GHSA-2464-fhr4-w9xw). Com isso os antigos DoS residuais
+  (GHSA-9g9p-9gw9-jx7f, GHSA-h25m-26qc-wcjf) também ficam fechados. A migração do App
+  Router 14->15 **não exigiu mudança de código**: o template só tem placeholders
+  (`app/layout.tsx`, `app/page.tsx`) que **não** usam as APIs que viraram assíncronas no
+  Next 15 (`cookies()`/`headers()`/`draftMode()`/`params`/`searchParams`); e as opções
+  do `next.config.js` (`eslint.ignoreDuringBuilds`, `images.unoptimized`) seguem válidas
+  na 15. Ver `historico-decisoes.md`.
 - **Roadmap de segurança: migrar o toolchain de lint fecha o grupo high/moderate
   dev-only.** Os avisos em `glob`/`minimatch`/`rimraf`/`flat-cache`/`file-entry-cache`
-  vêm de `eslint 8` + `@typescript-eslint` v6, puxados por `eslint-config-next` 14. São
+  vêm de `eslint 8` + `@typescript-eslint` v6. Mesmo com o `eslint-config-next` já em 15,
+  o template mantém `eslint 8` + `@typescript-eslint` v6, então o grupo persiste. São
   **dev-only** (não entram no bundle de produção) e estão **aceitos** por ora. Fechá-los
-  exige migração **breaking**: `eslint-config-next` 16, `@typescript-eslint` v8 e
-  eslint 9 (flat config). **Nota de roadmap:** tratar como tarefa dedicada de
-  atualização de toolchain, não como patch pontual; o passo `npm audit` do CI segue
-  não-bloqueante enquanto isso.
+  exige migração **breaking** do toolchain de lint: `@typescript-eslint` v8 e eslint 9
+  (flat config), com o preset do `eslint-config-next` correspondente. **Nota de
+  roadmap:** tratar como tarefa dedicada de atualização de toolchain, não como patch
+  pontual; o passo `npm audit` do CI segue não-bloqueante enquanto isso.
 - _(Acrescente aqui as dívidas específicas do seu projeto.)_

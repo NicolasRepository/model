@@ -2,6 +2,74 @@
 
 > Acrescente novas entradas no topo desta lista, sempre com data.
 
+- **2026-12-11** — **Migração do `next` para a major 15 (`15.5.28`) + alinhamento do
+  `eslint-config-next` + atualização da documentação da stack**, commitado **direto na
+  `main`** por decisão explícita do usuário nesta sessão (sobrepõe a seção 2 do
+  `AGENTS.md`; sem trocar de branch / sem PR; "é só modelo").
+  - **O que mudou no `package.json`:** `next` de `14.2.35` → **`15.5.28`**
+    (`dependencies`) e `eslint-config-next` de `14.2.35` → **`15.5.28`** (acompanha a
+    versão do Next). **React/React-DOM mantidos em `18.2.0`** (o Next 15 continua
+    suportando React 18; NÃO migramos para React 19). `@types/react` (18.2.22) e
+    `@types/react-dom` (18.2.7) **não** precisaram de bump — são compatíveis com Next 15
+    + React 18. O bloco `overrides` de segurança (`vite 5.4.20`, `esbuild ^0.25.10`,
+    `nanoid ^3.3.8`, `cross-spawn ^7.0.5`, `brace-expansion@1 ^1.1.12`,
+    `brace-expansion@2 ^2.0.2`) **permanece inalterado**: esses transitivos vêm da árvore
+    do Vitest, não do Next, então a nova árvore do Next 15 não conflita com eles.
+  - **Racional:** durante a sessão o GitHub Advisory DB publicou novos CVEs do Next que
+    afetam **toda a linha 14** (inclusive a `14.2.35`) e **sem patch na linha 14** — só
+    na 15.x. Entre eles, **três RCE** (dois não-autenticados) e vários high. Isso superou
+    a decisão anterior (C1, ficar na linha 14 com DoS residual "aceito"): a única forma
+    de fechar os RCE críticos é subir para a major 15.
+  - **Vulnerabilidades fechadas (piso `15.5.28`):** **GHSA-p293-qw3h-jr36** (RCE
+    não-autenticado em Windows; patch 15.5.24), **GHSA-2xp9-vwfh-vxw4** (RCE via Image
+    Optimization API com AVIF; patch 15.5.24), **GHSA-2464-fhr4-w9xw** (RCE via Image
+    Optimization API com SVG; patch 15.5.28 — **define o piso**),
+    **GHSA-955p-x3mx-jcvp** (disclosure de Server Functions; patch 15.5.21), além de
+    SSRF, cache poisoning e XSS com CSP nonces (faixa 15.5.x). Os antigos
+    **GHSA-9g9p-9gw9-jx7f** e **GHSA-h25m-26qc-wcjf** (tratados como risco residual na
+    linha 14) também ficam fechados na linha 15.
+  - **Ajustes de migração App Router 14->15 avaliados:**
+    - **APIs assíncronas (`cookies()`/`headers()`/`draftMode()`/`params`/`searchParams`):**
+      **nenhuma mudança necessária.** Os únicos arquivos de app são `app/layout.tsx` e
+      `app/page.tsx`, ambos placeholders que **não** usam essas APIs (confirmado por
+      leitura). `layout.tsx` não recebe `params`; `page.tsx` não recebe
+      `params`/`searchParams`.
+    - **`next.config.js`:** **sem mudança.** `eslint.ignoreDuringBuilds: true` e
+      `images: { unoptimized: true }` continuam válidos no Next 15; nenhuma chave foi
+      renomeada/movida. Mantido `images.unoptimized` (intencional no template).
+    - **`tsconfig.json` + plugin `next` do TS:** **sem mudança.**
+      `moduleResolution: "bundler"`, `jsx: "preserve"` e `plugins: [{ name: "next" }]`
+      são compatíveis com o Next 15.
+    - **Config de testes (`vitest.config.ts`, `@vitejs/plugin-react`):** **sem mudança;**
+      não depende do Next e o bump não altera o typecheck.
+    - **Sem features novas / sem páginas reais** (YAGNI): escopo mantido na migração de
+      segurança.
+  - **Documentação atualizada:** `README.md` e `AGENTS.md` (stack "Next.js 14" →
+    "Next.js 15"); `docs/prevencao-de-erros.md` (stack-base e a nota de segurança do
+    otimizador de imagem, agora que os CVEs de imagem estão fechados na direta);
+    `anotacoes/problemas-conhecidos.md` (seção Segurança reescrita para o estado
+    pós-migração — RCE/CVEs fechados, DoS residuais superados); `anotacoes/dividas-tecnicas.md`
+    (dívida "migrar para Next 15" marcada como **realizada**; toolchain de lint segue como
+    dívida de roadmap aceita e `npm audit` não-bloqueante).
+  - **Dependência de ordem lock × package.json (crítico):** alterar o `next` no
+    `package.json` deixa o `package-lock.json` versionado **dessincronizado**; `npm ci`
+    falharia por **EUSAGE**. O `ci.yml` tem **fallback controlado** (se `npm ci` falha por
+    dessincronia, emite `::warning::` e cai para `npm install`), então o CI fica **verde**
+    nesta janela. Após o push, o **orquestrador** deve disparar o workflow
+    **`gerar-package-lock.yml`** (`branch_base = main`) num runner com npm para regenerar
+    o lock honrando o novo `next 15.5.28`, e depois **re-disparar o CI** (via
+    `workflow_dispatch`) para validar `npm ci` sincronizado e medir o `npm audit` final.
+  - **Ordem de entrega para o orquestrador:** (1) push deste commit na `main` → dispara o
+    CI (pode cair no fallback `npm install` nesta janela; segue verde); (2) disparar
+    `gerar-package-lock.yml` (`branch_base = main`) para regenerar o lock com o Next
+    15.5.28; (3) re-disparar o CI (`workflow_dispatch`) para exercitar `npm ci`
+    sincronizado e medir o `npm audit` final.
+  - **Não validado localmente (403):** esta sandbox **não** acessa o registro npm; nada
+    de `npm`/`vitest`/`build`/`lint` rodou aqui. Validação por **revisão de código**:
+    `package.json` conferido como JSON bem-formado (next e eslint-config-next em
+    `15.5.28`), `next.config.js`/`tsconfig.json`/`app/*` lidos e confirmados como
+    compatíveis com o Next 15. O CI é o gate autoritativo.
+
 - **2026-12-10** — **Subida do `next` para `14.2.35` (fecha 2 DoS críticos) +
   documentação do risco residual aceito (Opção C / C1)**, commitado **direto na `main`**
   por decisão explícita do usuário nesta sessão (sobrepõe a seção 2 do `AGENTS.md`; sem

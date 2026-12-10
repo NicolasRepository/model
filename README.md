@@ -7,7 +7,7 @@ projeto comece já alinhado com boas práticas.
 
 ## Stack base
 
-- **Next.js 14** (App Router) + **TypeScript** + **React 18**
+- **Next.js 15** (App Router) + **TypeScript** + **React 18**
 - **Tailwind CSS** + **Radix UI / shadcn** na interface
 - **Vitest** + **@testing-library/react** + **jsdom** para testes
 - Backend e deploy a cargo de um **provedor de deploy/backend** à escolha do

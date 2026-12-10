@@ -3,7 +3,7 @@
 Este documento é um **guia de boas práticas / avisos** (regras) para projetos web
 construídos sobre a stack-base deste modelo. Ele foi destilado de armadilhas reais
 encontradas em um projeto de referência e **generalizado** para qualquer projeto da
-stack (Next.js 14, TypeScript, React 18, Tailwind, Radix/shadcn, Vitest, com
+stack (Next.js 15, TypeScript, React 18, Tailwind, Radix/shadcn, Vitest, com
 backend/deploy em um provedor à escolha). A ideia é que você leia estas regras
 **antes de construir features**, para não repetir erros já conhecidos.
 
@@ -119,10 +119,13 @@ Next. Pode ser necessário em alguns ambientes de deploy, mas **conheça o trade
 você perde otimização automática e passa a ser responsável por dimensionar e servir
 imagens eficientes por conta própria.
 
-> **Nota de segurança:** manter o otimizador **desligado** (`unoptimized: true`) também
-> neutraliza o vetor do advisory **GHSA-9g9p-9gw9-jx7f** (DoS no Image Optimizer via
-> `remotePatterns`), que **não tem patch na linha 14** do Next. Se você **ligar** o
-> otimizador, reavalie esse risco e considere migrar para o Next 15 (patch em 15.5.10).
+> **Nota de segurança:** manter o otimizador **desligado** (`unoptimized: true`) reduz a
+> superfície de ataque dos advisories que exploram a Image Optimization API (vários CVEs
+> de RCE/DoS do Next passam por esse componente). Desde que este modelo migrou para o
+> **Next 15 (>= 15.5.28)**, esses advisories de imagem **já estão corrigidos** na
+> dependência direta; manter o otimizador desligado continua sendo defesa em
+> profundidade. Se você **ligar** o otimizador, mantenha o `next` sempre na patch 15.5.x
+> mais recente e reavalie o risco.
 > Ver [`../anotacoes/problemas-conhecidos.md`](../anotacoes/problemas-conhecidos.md).
 
 ## Frontend
