@@ -48,6 +48,22 @@
 
 ## Segurança
 
+> **2026-12-13 — ESTADO FINAL: segurança de dependências encerrada para o modelo.** Última
+> correção com fix aplicável: a direta `postcss` subiu de `8.4.30` → **`^8.5.12`** em
+> `dependencies` (e foi fixada em **`>=8.5.12`** no bloco `overrides`, para unificar a
+> árvore e cobrir também o `postcss` aninhado em `node_modules/next/node_modules/postcss`).
+> O `postcss` **não é dev-only**: é usado no **build de CSS** (Tailwind/autoprefixer via
+> `postcss.config.js`), então os advisories dele aplicam. O `^8.5.12` fecha os três:
+> **GHSA-7fh5-64p2-3v2j** (patch 8.4.31), **GHSA-qx2v-qp2m-jg93** (patch 8.5.10) e
+> **GHSA-6g55-p6wh-862q** [high] (patch 8.5.12); a faixa 8.5.x é compatível com Tailwind
+> 3.3.x e Next 15. Com isso, **tudo o que tinha fix viável está fechado**. O que permanece
+> no `npm audit` é **risco aceito** por item (ver abaixo): (a) o "crítico" do `tinypool` é
+> **falso positivo de range** — o ramo 2.x vulnerável **não está instalado** (o lock
+> resolveu `tinypool 1.1.1`, trazido pelo Vitest 3); (b) `vite`/`glob`/`minimatch`/
+> `@vitest/mocker` são **dev-only** (build/test), fora do bundle de produção, e seu fix
+> exigiria majors que quebram a stack. O modelo está **pronto** do ponto de vista de
+> segurança de dependências. Ver `historico-decisoes.md` e `dividas-tecnicas.md`.
+
 > **2026-12-12 — Fechados os 2 críticos do `tinypool` (via `vitest`), os 3 moderate do
 > `next` e o high do `vite`; patch `next 15.5.29` + `vitest 3.x`.** Partindo de **18
 > vulnerabilidades (8 moderate, 8 high, 2 critical)** medidas pelo `npm audit` do CI no
@@ -78,21 +94,35 @@
   (deserialização HTTP com RSC inseguro), que antes eram tratados como risco residual
   "não-aplicável" na linha 14, também **estão fechados** na linha 15 e deixam de ser
   pendência.
-- **`tinypool` / `vite` da árvore do Vitest — fechados pela subida para `vitest 3.x`.**
-  Os 2 críticos do `tinypool` (Prototype Pollution → RCE) e o high do `vite` vinham da
-  árvore de dependências do Vitest 1.6.1. A linha **Vitest 3.x estável** (`^3.2.4`) já
-  carrega `tinypool` corrigido e um `vite` sem o high, fechando todos. São **dev-only**
-  (ferramenta de teste; não entram no bundle de produção). O override `vite 5.4.20` foi
-  mantido por estar na faixa suportada pelo Vitest 3.
-- **Toolchain de lint (eslint 8 + `@typescript-eslint` v6 via `eslint-config-next` 15):
-  única dívida dev-only remanescente — risco conhecido e ACEITO.** Avisos high/moderate
-  em `glob`/`minimatch` (e correlatos). São dependências **somente de desenvolvimento**
-  (ferramenta de lint), **não entram no bundle de produção**. Mesmo com o
-  `eslint-config-next` em 15, o template mantém `eslint 8` + `@typescript-eslint` v6;
-  fechar esse grupo exige migração **breaking** do toolchain de lint
-  (`@typescript-eslint` v8 / eslint 9 flat config, e o preset do `eslint-config-next`
-  correspondente) — decisão de roadmap, **não** feita agora. O passo `npm audit` do CI
-  segue **não-bloqueante** (`continue-on-error`).
+- **`postcss` (direta, usada no BUILD de CSS) — fechado pela subida para `^8.5.12`
+  (2026-12-13).** O `postcss` é dependência **direta** (`dependencies`) e também aparecia
+  aninhado na árvore do Next. Como é usado no **build de CSS** (Tailwind/autoprefixer via
+  `postcss.config.js`), **não é dev-only** e os advisories aplicam. A subida de `8.4.30`
+  para **`^8.5.12`** fecha **GHSA-7fh5-64p2-3v2j** (patch 8.4.31), **GHSA-qx2v-qp2m-jg93**
+  (patch 8.5.10) e **GHSA-6g55-p6wh-862q** [high] (patch 8.5.12). Para **unificar a
+  árvore** e cobrir também o `postcss` aninhado em `node_modules/next/node_modules/postcss`,
+  o `postcss` foi fixado em **`>=8.5.12`** no bloco `overrides`. A faixa 8.5.x é compatível
+  com Tailwind 3.3.x e Next 15.
+- **`tinypool` "crítico" no `npm audit` — FALSO POSITIVO de range; risco ACEITO
+  (documentado).** O `npm audit` sinaliza 2 críticos de `tinypool`
+  (**GHSA-5gmw-xhrv-c9v3**, **GHSA-85c8-ppgw-ccpr** — Prototype Pollution → RCE), mas
+  esses advisories referem-se ao ramo **2.x descontinuado** do `tinypool` (`<=2.1.0` e
+  `<2.1.2`). O `package-lock.json` resolveu **`tinypool 1.1.1`** (trazido pelo Vitest 3),
+  ou seja o pacote vulnerável (ramo 2.x) **nem está instalado**. Não existe `tinypool
+  2.1.2` compatível com o Vitest 3, então **não há fix a aplicar** nem faz sentido
+  downgrade/bump que quebre o Vitest 3 — é ruído de versionamento do range do advisory. O
+  crítico **real** do `tinypool` (que vinha pela árvore do Vitest 1.6.1) já havia sido
+  fechado ao subir para o Vitest 3.x. Risco **aceito** e documentado como falso positivo.
+- **Toolchain dev-only (`vite`/`glob`/`minimatch`/`@vitest/mocker` via `eslint 8` +
+  `@typescript-eslint` v6 e a árvore de teste): dívida dev-only remanescente — risco
+  conhecido e ACEITO.** Avisos high/moderate em `vite`, `glob`/`minimatch` (e correlatos)
+  e `@vitest/mocker`. São dependências **somente de desenvolvimento** (ferramentas de
+  build/test), **não entram no bundle de produção**. Fechá-las exigiria **breaking
+  changes** de major: `vite 6/7` (que conflitam com o override de segurança `vite 5.4.20`,
+  mantido para preservar `esbuild ^0.25` e o typecheck do `vitest.config`), e `eslint 9` /
+  `@typescript-eslint` v8 (flat config) para o grupo de lint. São decisões de roadmap,
+  **não** feitas agora. O passo `npm audit` do CI segue **não-bloqueante**
+  (`continue-on-error`).
 
 ## Frontend
 

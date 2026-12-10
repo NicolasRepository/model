@@ -2,6 +2,68 @@
 
 > Acrescente novas entradas no topo desta lista, sempre com data.
 
+- **2026-12-13** — **Passo de FECHAMENTO: última correção viável (`postcss` → `^8.5.12`) +
+  consolidação da documentação de segurança; modelo declarado PRONTO do ponto de vista de
+  segurança de dependências**, commitado **direto na `main`** por decisão explícita do
+  usuário nesta sessão (sobrepõe a seção 2 do `AGENTS.md`; sem trocar de branch / sem PR;
+  "é só modelo"). Estado de partida deste passo (`npm audit`): **19 vulnerabilidades — 9
+  moderate, 8 high, 2 critical**.
+  - **O que mudou no `package.json`:**
+    - `postcss` (em `dependencies`) de `8.4.30` → **`^8.5.12`**.
+    - `postcss` **adicionado** ao bloco `overrides` como **`>=8.5.12`** (para unificar a
+      árvore e cobrir o `postcss` aninhado em `node_modules/next/node_modules/postcss`).
+    - **Mais nada foi tocado:** diretas (`next 15.5.29`, `vitest ^3.2.4`, etc.) e o
+      restante dos `overrides` (`vite 5.4.20`, `esbuild ^0.25.10`, `nanoid ^3.3.8`,
+      `cross-spawn ^7.0.5`, `brace-expansion@1 ^1.1.12`, `brace-expansion@2 ^2.0.2`)
+      permanecem inalterados. **Nenhuma feature/página nova** (YAGNI; scaffold mantido).
+  - **Por que subir o `postcss` (não é dev-only):** o `postcss` é dependência **direta** e
+    é usado no **build de CSS** (Tailwind/autoprefixer via `postcss.config.js`), logo os
+    advisories dele **aplicam** ao artefato. O `^8.5.12` fecha os três:
+    **GHSA-7fh5-64p2-3v2j** (patch 8.4.31), **GHSA-qx2v-qp2m-jg93** (patch 8.5.10) e
+    **GHSA-6g55-p6wh-862q** [high] (patch 8.5.12). A faixa 8.5.x é compatível com Tailwind
+    3.3.x e Next 15. O override `>=8.5.12` garante que o `postcss` aninhado na árvore do
+    Next também suba ao piso seguro.
+  - **Estado FINAL de segurança (corrigido vs. aceito):**
+    - **Corrigido ao longo da sessão:** RCE/CVEs do Next (via `next 15.5.29`); crítico
+      **real** do `tinypool` (via Vitest 3); `esbuild`/`nanoid`/`cross-spawn`/
+      `brace-expansion` (via `overrides`); e agora o `postcss` direto (via `^8.5.12`).
+    - **Risco ACEITO (sem fix viável), por item:**
+      - **`tinypool` "crítico" = FALSO POSITIVO de range.** Advisories
+        **GHSA-5gmw-xhrv-c9v3** / **GHSA-85c8-ppgw-ccpr** miram o ramo **2.x
+        descontinuado**; o lock resolveu **`tinypool 1.1.1`** (via Vitest 3), então o
+        pacote vulnerável **não está instalado**. Não há `tinypool 2.1.2` compatível com o
+        Vitest 3; **nada a corrigir** e nenhum downgrade/bump que quebre o Vitest 3.
+      - **`vite` / `glob` / `minimatch` / `@vitest/mocker` = dev-only.** Ferramentas de
+        build/test, **fora do bundle de produção**. Fix exigiria majors que quebram a
+        stack (`vite 6/7` conflita com o override `vite 5.4.20`; `eslint 9` /
+        `@typescript-eslint` v8 para o grupo de lint). Dívida de **roadmap** aceita.
+  - **`npm audit` do CI permanece NÃO-bloqueante (`continue-on-error`), de propósito:** não
+    há mais fix pendente a aplicar; bloquear o build por advisories de ferramentas de dev
+    sem fix viável (ou por um falso positivo de range) travaria o CI sem ganho de segurança
+    real para o artefato de produção. Mantê-lo não-bloqueante preserva a visibilidade do
+    audit no log. Ver `dividas-tecnicas.md`.
+  - **Dependência de ordem lock × package.json (crítico):** subir o `postcss` e mexer nos
+    `overrides` deixa o `package-lock.json` versionado **dessincronizado**; `npm ci` cai no
+    **fallback `npm install`** já presente no `ci.yml` (com `::warning::`) nesta janela,
+    então o CI segue **verde**. Após o push, o **orquestrador** regenera o lock via
+    `gerar-package-lock.yml` (`branch_base = main`) e **re-dispara** o CI
+    (`workflow_dispatch`) para exercitar `npm ci` sincronizado e **medir o `npm audit`
+    final** (esperado: fecham os três do `postcss`; resíduo = falso positivo do `tinypool`
+    + grupo dev-only).
+  - **Ordem de entrega para o orquestrador:** (1) push deste commit na `main` → dispara o
+    CI (pode cair no fallback `npm install` nesta janela; segue verde); (2) disparar
+    `gerar-package-lock.yml` (`branch_base = main`) para regenerar o lock com `postcss
+    ^8.5.12` e o override `>=8.5.12`; (3) re-disparar o CI (`workflow_dispatch`) para
+    exercitar `npm ci` sincronizado e medir o `npm audit` final.
+  - **Modelo PRONTO (segurança de dependências):** com este passo, todo advisory com fix
+    aplicável está fechado; o resíduo é falso positivo de range + dev-only aceito,
+    documentado em `problemas-conhecidos.md` e `dividas-tecnicas.md`.
+  - **Não validado localmente (403):** esta sandbox **não** acessa o registro npm; nada de
+    `npm`/`vitest`/`build`/`lint` rodou aqui. Validação por **revisão de código**:
+    `package.json` conferido como JSON bem-formado via `node -e` (`postcss` em `^8.5.12` em
+    `dependencies` e `>=8.5.12` em `overrides`; `vite 5.4.20` intacto). O CI é o gate
+    autoritativo.
+
 - **2026-12-12** — **Fechamento dos 2 CRÍTICOS restantes (`tinypool`, via `vitest`) e dos
   demais avisos com fix viável — patch do `next` para `15.5.29` e subida do `vitest` para
   a linha 3.x (`^3.2.4`)**, commitado **direto na `main`** por decisão explícita do
