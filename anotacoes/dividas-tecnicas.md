@@ -32,9 +32,38 @@
   `npm ci` + cache; se NÃO, cai para `npm install` sem cache. Isso evita a armadilha
   de ficar "verde até o lock entrar e vermelho depois", já que `npm ci` recusa rodar
   sem lock consistente e o `cache: npm` do setup-node falha sem um lock como chave.
-  **Ação pendente:** quando o lock estiver versionado em definitivo, pode-se remover
-  o condicional e o fallback de `npm install`, deixando só `npm ci` + cache.
-- **Revisar a saída do `npm audit`.** O CI roda `npm audit --audit-level=high` de
-  forma **não-bloqueante** (`continue-on-error`); use a saída desse passo como
-  ponto de partida para tratar vulnerabilidades de dependências.
+  **Atualização:** o passo de `npm ci` agora também faz **fallback para
+  `npm install`** quando o `npm ci` falha por **dessincronia** entre o lock e o
+  `package.json` (caso que ocorre na janela entre alterar o `package.json` — ex.:
+  novos `overrides` de segurança — e regenerar o lock via `gerar-package-lock.yml`).
+  Isso evita um vermelho transitório nessa janela sem abrir mão do `npm ci` como
+  caminho normal assim que o lock volta a bater.
+  **Ação pendente:** quando o lock estiver versionado e em sincronia em definitivo,
+  pode-se remover o condicional e o fallback de `npm install`, deixando só
+  `npm ci` + cache.
+- **Vulnerabilidades de dependências (`npm audit`): mitigadas via `overrides`;
+  aguardando regeneração do lock.** O runner que gerou o lock reportou 19 avisos
+  (5 moderate, 11 high, 3 critical). Como esta sandbox não tem npm (403), não foi
+  possível rodar `npm audit` aqui para listar pacote a pacote; a correção foi feita
+  por **análise do `package.json` + do `package-lock.json` versionado** e aplicação
+  de `overrides` determinísticos no `package.json`, que fixam o **piso seguro** de
+  transitivos conhecidos por advisories de alta/crítica severidade (ver
+  `historico-decisoes.md` para o racional de cada um):
+  - `esbuild: ^0.25.10` — fecha o GHSA-67mh-4wv8-2f99 (dev server aceita requisições
+    de qualquer origem); o esbuild 0.21.x entra via `vite`/`vitest`.
+  - `nanoid: ^3.3.8` — GHSA-mwcw-c2x4-8c55 (geração previsível com entrada
+    não-inteira); entra via `postcss`.
+  - `cross-spawn: ^7.0.5` — GHSA-3xgq-45jj-v275 (ReDoS).
+  - `brace-expansion@1: ^1.1.12` e `brace-expansion@2: ^2.0.2` — GHSA-v6h2-p8h4-qcjw
+    (ReDoS); as duas linhas (1.x usada pelo eslint, 2.x pelo restante) coexistem na
+    árvore, por isso os dois seletores separados — um `override` único quebraria o
+    ramo 1.x.
+  - `vite: 5.4.20` (já existente) — mantido como piso seguro do ramo 5.4.x.
+  As diretas (`next 14.2.33`, `postcss 8.4.30`) já estavam em versões corrigidas.
+  **Ação pendente (ORDEM):** como o `package.json` mudou, o `package-lock.json`
+  versionado ficou **dessincronizado**; é preciso **regenerar o lock** via
+  `gerar-package-lock.yml` (num runner, que honra os `overrides`) para `npm ci`
+  voltar a passar. Enquanto isso, o `ci.yml` faz fallback para `npm install` se o
+  `npm ci` acusar dessincronia (ver próximo item). O passo `npm audit` no CI segue
+  não-bloqueante (`continue-on-error`).
 - _(Acrescente aqui as dívidas específicas do seu projeto.)_

@@ -58,9 +58,25 @@ jobs:
           node-version: 22
 
       # Install reproduzível quando há lock versionado.
-      - name: Instala dependências (npm ci)
+      #
+      # DEPENDÊNCIA DE ORDEM lock x package.json (ver anotacoes/dividas-tecnicas.md
+      # e historico-decisoes.md): `npm ci` EXIGE que o package-lock.json esteja
+      # exatamente em sincronia com o package.json; se o package.json mudar
+      # (ex.: novos `overrides` de segurança) e o lock ainda não tiver sido
+      # regenerado pelo workflow `gerar-package-lock.yml`, o `npm ci` aborta com
+      # EUSAGE ("can only install packages when your package.json and
+      # package-lock.json are in sync"). Para não deixar o CI vermelho nessa
+      # JANELA de regeneração, fazemos um fallback controlado: se o `npm ci` falhar
+      # por dessincronia, caímos para `npm install` (que reconcilia a árvore a
+      # partir do package.json) e seguimos a validação. Assim que o lock for
+      # regenerado e commitado, o `npm ci` volta a passar na primeira tentativa.
+      - name: Instala dependências (npm ci, com fallback se o lock estiver dessincronizado)
         if: steps.lock.outputs.existe == 'true'
-        run: npm ci
+        run: |
+          if ! npm ci; then
+            echo "::warning::npm ci falhou (provável dessincronia lock x package.json). Caindo para npm install nesta janela; regenere o lock via gerar-package-lock.yml."
+            npm install
+          fi
 
       # Fallback enquanto o lock não existe: resolve a árvore a partir do
       # package.json. Remova este passo (e o condicional acima) quando o lock

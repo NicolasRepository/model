@@ -2,6 +2,79 @@
 
 > Acrescente novas entradas no topo desta lista, sempre com data.
 
+- **2026-12-10** — **Mitigação das vulnerabilidades do `npm audit` via `overrides`
+  + hardening do `npm ci` no CI**, commitado **direto na `main`** por decisão
+  explícita do usuário nesta sessão (sobrepõe a seção 2 do `AGENTS.md`; sem trocar
+  de branch / sem PR).
+  - **Contexto:** o runner que gerou o `package-lock.json` reportou **19
+    vulnerabilidades (5 moderate, 11 high, 3 critical)** no `npm audit`. Esta
+    sandbox **não tem acesso ao registro npm** (`npm install`/`npm audit`/`npm ci`
+    dão HTTP 403), então **não foi possível** rodar `npm audit` aqui para listar os
+    pacotes nem regenerar o lock. A correção foi feita de forma **determinística**,
+    por análise do `package.json` e do `package-lock.json` versionado (dá para ler o
+    lock e ver quais versões de transitivos estão presas), aplicando correções que
+    **não dependem de resolver o registro localmente**.
+  - **O que mudou no `package.json` (bloco `overrides`):** além do `vite: 5.4.20` já
+    existente, foram fixados os **pisos seguros** dos transitivos conhecidos por
+    advisories de alta/crítica severidade que a árvore desta stack (Next 14 +
+    Vitest 1.6.1) puxa:
+    - `esbuild: ^0.25.10` — fecha **GHSA-67mh-4wv8-2f99** (o dev server do esbuild
+      aceitava requisições de qualquer site; afeta esbuild ≤ 0.24.2). O esbuild
+      0.21.x entra transitivamente por `vite`/`vitest`. O `vite` 5.4.x funciona com
+      esbuild 0.25 via override (é o caminho de remediação documentado para o ramo
+      5). Este é o item que mais "multiplica" a contagem de avisos, porque o esbuild
+      arrasta vários pacotes de plataforma (`@esbuild/*`).
+    - `nanoid: ^3.3.8` — **GHSA-mwcw-c2x4-8c55** (valores previsíveis com entrada
+      não-inteira); entra via `postcss`.
+    - `cross-spawn: ^7.0.5` — **GHSA-3xgq-45jj-v275** (ReDoS).
+    - `brace-expansion@1: ^1.1.12` **e** `brace-expansion@2: ^2.0.2` —
+      **GHSA-v6h2-p8h4-qcjw** (ReDoS). As **duas** linhas coexistem na árvore
+      (1.x usada por internals do eslint; 2.x pelo resto), por isso **dois
+      seletores separados**: um override único (`"brace-expansion": "^2..."`)
+      forçaria o ramo 1.x para 2.x e quebraria a resolução.
+    - As **diretas** já estavam corrigidas: `next 14.2.33` cobre os advisories de
+      SSRF/cache-poisoning/authz/DoS do ramo 14.2.x, e `postcss 8.4.30` está acima
+      do fix de ReDoS. Por isso **não** foram tocadas.
+  - **Por que `overrides` (e não só subir diretas):** os avisos de alta/crítica
+    desta árvore são majoritariamente **transitivos** (vêm do `vitest`). Subir as
+    diretas não os alcança; `overrides` fixa o piso seguro em qualquer profundidade
+    sem precisar bater no registro aqui. Não editei o lock à mão (seria adivinhação
+    de hashes); o lock será **regenerado por runner** (ver pendência).
+  - **Dependência de ordem lock x package.json (crítico):** mudar os `overrides`
+    deixa o `package-lock.json` versionado **dessincronizado** do `package.json`.
+    `npm ci` **falha** (EUSAGE, "can only install packages when your package.json
+    and package-lock.json are in sync") se o lock não bate exatamente. Logo, um push
+    do `package.json` alterado **sem** regenerar o lock quebraria o passo `npm ci`
+    do CI. Para não deixar o CI vermelho nessa **janela**, o passo `npm ci` do
+    `ci.yml` ganhou um **fallback controlado**: se o `npm ci` falhar, emite um
+    `::warning::` e cai para `npm install` (que reconcilia a árvore a partir do
+    `package.json`), seguindo a validação. Assim que o lock for regenerado, o
+    `npm ci` volta a passar na primeira tentativa — sem abrir mão da
+    reprodutibilidade no caminho normal.
+  - **Ressalva 2 (CI nunca exercitou `npm ci` no HEAD):** o commit do lock
+    (`9370c7d`) foi empurrado pelo `GITHUB_TOKEN` do Actions, e pushes com esse
+    token **não disparam** novos workflows (anti-loop), então o `npm ci` + cache
+    nunca rodou de fato. Qualquer commit empurrado pelo **orquestrador** (não pelo
+    token do Actions) dispara o CI e exercita o caminho `npm ci`. Com o fallback
+    acima, esse primeiro run fica **verde** mesmo na janela em que o lock ainda não
+    foi regenerado.
+  - **Pendências / a confirmar (ORDEM DE ENTREGA para o orquestrador):**
+    1. Publicar (push) este commit do `package.json`/CI/docs na `main` — isso
+       dispara o CI; o `npm ci` pode cair no fallback `npm install` nesta janela (CI
+       continua verde).
+    2. Disparar o workflow **`gerar-package-lock.yml`** (input `branch_base = main`)
+       num runner com npm; ele roda `npm install --package-lock-only` **honrando os
+       novos `overrides`** e commita o lock regenerado direto na `main`.
+    3. Após o lock regenerado estar na `main`, o `npm ci` volta a passar de primeira
+       (lock e `package.json` em sincronia, vulnerabilidades reduzidas). Observação:
+       o commit do lock pelo runner usa o `GITHUB_TOKEN` e **não** redispara o CI; o
+       próximo commit normal do orquestrador exercita o `npm ci` já sincronizado.
+    4. Conferir a saída do `npm audit` do CI após a regeneração para validar a queda
+       na contagem e tratar eventuais avisos residuais.
+  - **Não validado localmente (403):** nada de `npm`/`vitest`/`build`/`lint` rodou
+    nesta sandbox; validação por **revisão de código** (JSON do `package.json`
+    conferido como bem-formado via `node -e`) e pelo CI como gate autoritativo.
+
 - **2026-12-10** — **Correção do bug do workflow do lock + migração do CI para
   `npm ci`**, ambos commitados **direto na `main`** por decisão do usuário nesta
   sessão (sem trocar de branch / sem PR; a `main` não tem branch protection).
