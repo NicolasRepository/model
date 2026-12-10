@@ -15,6 +15,9 @@
 - **Node em produção:** _(a confirmar contra o ambiente real)_
 - Mantenha CI e produção na mesma linha de Node; registre aqui qualquer
   divergência observada.
+- _Contexto a confirmar (lição herdada):_ já houve projeto em que a versão de Node
+  do CI divergia da de produção; confirme o alinhamento no seu ambiente (ver
+  [`problemas-conhecidos.md`](./problemas-conhecidos.md)).
 
 ## Cache de build
 

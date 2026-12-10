@@ -25,6 +25,11 @@ desta seção ao produto que será construído.
 - `components/ui/` — primitivos shadcn (conjunto mínimo; acrescente sob demanda)
 - `lib/` — utilitários compartilhados (ex.: `utils.ts`)
 - `test/` — configuração de testes: `setup.ts` (polyfills jsdom), `helpers.tsx` e `README.md`
+- `docs/` — documentação de regras/boas práticas, incluindo
+  [`docs/prevencao-de-erros.md`](./docs/prevencao-de-erros.md) (guia de prevenção de
+  erros, leitura recomendada antes de construir features)
+- `PROMPT.md` — padrões de prompt para tarefas comuns (iniciar o projeto, nova
+  feature, bug, schema + RLS, auditoria, dependências, testes)
 - `anotacoes/` — registro vivo de contexto (ver seção 7)
 - `.kiro/` — configuração do Kiro, incluindo `steering/` sempre-ativo
 - `.githooks/` — git hooks versionados (ver seção 8)
@@ -92,6 +97,10 @@ do que está versionado aqui:
 
 Ao adaptar o modelo a um projeto real, liste nesta seção os itens manuais
 específicos desse projeto.
+
+Para evitar armadilhas recorrentes de backend, build/deploy, frontend e segurança,
+leia o guia [`docs/prevencao-de-erros.md`](./docs/prevencao-de-erros.md) **antes de
+construir features**.
 
 ## 5. Execução de testes e build
 

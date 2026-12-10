@@ -19,6 +19,8 @@ projeto comece já alinhado com boas práticas.
 - `components/ui/` — primitivos shadcn (conjunto mínimo; acrescente sob demanda)
 - `lib/` — utilitários compartilhados (ex.: `utils.ts`)
 - `test/` — configuração de testes (`setup.ts`, `helpers.tsx`, `README.md`)
+- `docs/` — guias de boas práticas (ex.: `docs/prevencao-de-erros.md`)
+- `PROMPT.md` — padrões de prompt prontos para tarefas comuns (ver convenções)
 - `anotacoes/` — registro vivo de contexto do projeto
 - `.kiro/` — configuração do Kiro (steering sempre-ativo em `.kiro/steering/`)
 - `.githooks/` — git hooks versionados
@@ -79,3 +81,13 @@ Leia o [`AGENTS.md`](./AGENTS.md): é a **fonte única** das regras do projeto (
 de branches `issue/*` → `develop` → `main`, identidade de commit, registro vivo em
 `anotacoes/` e os mecanismos de reforço). O steering do Kiro em
 `.kiro/steering/projeto.md` é apenas um ponteiro curto para esse guia.
+
+Antes de construir features, leia também o guia de boas práticas
+[`docs/prevencao-de-erros.md`](./docs/prevencao-de-erros.md): ele reúne avisos de
+backend/dados, build/deploy, frontend e segurança destilados de armadilhas reais e
+generalizados para a stack-base.
+
+Para começar um novo projeto e para tarefas comuns (nova feature, correção de bug,
+schema + RLS, auditoria, dependências, testes), há **padrões de prompt** prontos em
+[`PROMPT.md`](./PROMPT.md): copie o modelo, substitua os campos entre `<...>` e
+adapte.
